@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 
 	"github.com/ryangerardwilson/k2so/internal/brokerwire"
 	"github.com/ryangerardwilson/k2so/internal/sqlxdb"
@@ -15,7 +16,7 @@ import (
 
 // A peer is a pane of a tesseract-managed session. Its id carries no
 // meaning; tesseract stamps it on the pane and resolves an address such as
-// "abc 3" to it at send time. c3po owns the peer row.
+// "abc 3" to it. c3po owns the peer row.
 
 const peerUsage = "usage: k2so harness peer open [--root] | peer close <id> | peer list | peer status [--json]"
 
@@ -128,9 +129,9 @@ func (e busyPeer) Error() string {
 
 // bind gives a peerless top-level Session the peer tesseract names for its
 // pane now, so a session the operator made managed after the agent started
-// sends and reads its inbox without a restart. A Session the store already
-// names a peer for adopts it without asking again. It returns why the
-// Session still has no peer, naming who fixes it, or "".
+// binds without a restart. A Session the store already names a peer for
+// adopts it without asking again. It returns why the Session still has no
+// peer, naming who fixes it, or "".
 func (b *Broker) bind(s *Session, stderr io.Writer) string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -149,7 +150,7 @@ func (b *Broker) bind(s *Session, stderr io.Writer) string {
 	var busy busyPeer
 	switch {
 	case errors.As(err, &busy):
-		return fmt.Sprintf("%s; the operator ends the agent of session %s, and this Session binds on its next send", err, busy.session)
+		return fmt.Sprintf("%s; the operator ends the agent of session %s, and this Session binds on its next whoami", err, busy.session)
 	case err != nil:
 		return err.Error()
 	case peer == "":
@@ -226,8 +227,6 @@ type PeerStatus struct {
 	Kind        string `json:"kind"`
 	Session     string `json:"session"`
 	Agent       string `json:"agent"`
-	Unread      int    `json:"unread"`
-	Assignments int    `json:"assignments"`
 	// Version is the harness the open Session started with; Stale is true
 	// when that is not the running c3po's.
 	Version string `json:"harness_version"`
@@ -237,10 +236,7 @@ type PeerStatus struct {
 func peerStatuses() ([]PeerStatus, error) {
 	var rows []PeerStatus
 	err := sqlxdb.Query("SELECT p.id AS peer, p.kind, COALESCE(s.id, '') AS session, COALESCE(s.agent, '') AS agent, "+
-		"COALESCE(s.harness_version, '') AS harness_version, "+
-		"(SELECT COUNT(*) FROM harness_message m LEFT JOIN harness_receipt r ON r.message_id = m.id WHERE m.to_peer_id = p.id AND r.read_at IS NULL) AS unread, "+
-		"(SELECT COUNT(*) FROM harness_assignment a JOIN harness_session c ON c.id = a.child_session_id "+
-		"WHERE c.parent_id = s.id AND c.ended_at IS NULL) AS assignments "+
+		"COALESCE(s.harness_version, '') AS harness_version "+
 		"FROM harness_peer p LEFT JOIN harness_session s ON s.peer_id = p.id AND s.ended_at IS NULL "+
 		"WHERE p.closed_at IS NULL ORDER BY p.opened_at, p.id", &rows)
 	for i := range rows {
@@ -322,7 +318,71 @@ func peerStatusCommand(asJSON bool, stdout, stderr io.Writer) int {
 		if r.Stale {
 			stale = "\tstale"
 		}
-		fmt.Fprintf(stdout, "%s\t%s\t%s\t%s\tunread %d\tassignments %d%s\n", r.Peer, r.Kind, or(r.Session, "-"), or(r.Agent, "-"), r.Unread, r.Assignments, stale)
+		fmt.Fprintf(stdout, "%s\t%s\t%s\t%s%s\n", r.Peer, r.Kind, or(r.Session, "-"), or(r.Agent, "-"), stale)
 	}
 	return 0
+}
+
+// sessionPeer is the peer a Session acts for: its own, or the first one
+// found walking up parents and then a task's requester. "" when none.
+func sessionPeer(id string) (string, error) {
+	var rows []struct {
+		Peer string `json:"peer"`
+	}
+	err := sqlxdb.Query("WITH RECURSIVE up(id, next, peer, depth) AS ("+
+		"SELECT s.id, COALESCE(s.parent_id, t.requested_by), s.peer_id, 0 FROM harness_session s JOIN harness_task t ON t.id = s.task_id WHERE s.id = "+q(id)+
+		" UNION ALL SELECT s.id, COALESCE(s.parent_id, t.requested_by), s.peer_id, up.depth + 1 FROM up "+
+		"JOIN harness_session s ON s.id = up.next JOIN harness_task t ON t.id = s.task_id WHERE up.peer IS NULL AND up.depth < 64) "+
+		"SELECT peer FROM up WHERE peer IS NOT NULL ORDER BY depth LIMIT 1", &rows)
+	if err != nil || len(rows) == 0 {
+		return "", err
+	}
+	return rows[0].Peer, nil
+}
+
+// ancestors is a query for the Session and every Session above it, through
+// parents and a task's requester.
+func ancestors(id string) string {
+	return "WITH RECURSIVE up(id, next, depth) AS (" +
+		"SELECT s.id, COALESCE(s.parent_id, t.requested_by), 0 FROM harness_session s JOIN harness_task t ON t.id = s.task_id WHERE s.id = " + q(id) +
+		" UNION ALL SELECT s.id, COALESCE(s.parent_id, t.requested_by), up.depth + 1 FROM up " +
+		"JOIN harness_session s ON s.id = up.next JOIN harness_task t ON t.id = s.task_id WHERE up.depth < 64) SELECT id FROM up"
+}
+
+// fullSession loads a Session with what a child needs from it: its
+// directories, its depth, and its agent's profile.
+func (b *Broker) fullSession(id string) (*Session, error) {
+	var rows []struct {
+		ID       string `json:"id"`
+		TaskID   string `json:"task_id"`
+		ParentID string `json:"parent_id"`
+		Agent    string `json:"agent"`
+		Repo     string `json:"repo"`
+		Worktree string `json:"worktree"`
+		Branch   string `json:"branch"`
+		Base     string `json:"base"`
+		Scratch  string `json:"scratch_dir"`
+		Build    string `json:"build_dir"`
+		Pane     string `json:"tmux_pane"`
+		Peer     string `json:"peer_id"`
+		Ended    int64  `json:"ended_at"`
+		Depth    int    `json:"depth"`
+	}
+	err := sqlxdb.Query("SELECT id, task_id, COALESCE(parent_id, '') AS parent_id, agent, repo, worktree, branch, base, scratch_dir, build_dir, "+
+		"tmux_pane, COALESCE(peer_id, '') AS peer_id, COALESCE(ended_at, 0) AS ended_at, "+
+		"(SELECT COUNT(*) - 1 FROM ("+ancestors(id)+")) AS depth FROM harness_session WHERE id = "+q(id), &rows)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, fmt.Errorf("no session %s", id)
+	}
+	r := rows[0]
+	p, ok := b.Config.Profile(r.Agent, b.Host.Home)
+	if !ok {
+		return nil, fmt.Errorf("session %s runs unknown agent %q", id, r.Agent)
+	}
+	return &Session{ID: r.ID, TaskID: r.TaskID, ParentID: r.ParentID, Agent: r.Agent, Repo: r.Repo, Worktree: r.Worktree,
+		Branch: r.Branch, Base: r.Base, Scratch: r.Scratch, Build: r.Build, Pane: r.Pane, PeerID: r.Peer, Depth: r.Depth,
+		Socket: filepath.Join(b.Sockets, r.ID, "broker.sock"), profile: p, ended: r.Ended != 0}, nil
 }

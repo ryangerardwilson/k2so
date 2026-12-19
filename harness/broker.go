@@ -125,22 +125,8 @@ func (b *Broker) handler(s *Session) brokerwire.Handler {
 			return b.passMap(s, req, stdout, stderr)
 		case "launcher":
 			return b.launcher(s, req, stdout, stderr)
-		case "send":
-			return b.send(s, req, stdout, stderr)
-		case "inbox":
-			return b.inbox(s, req, stdout, stderr)
-		case "read":
-			return b.read(s, req, stdout, stderr)
-		case "watch":
-			return b.watch(s, req, stdout, stderr)
-		case "reply":
-			return b.reply(s, req, stdout, stderr)
-		case "tasks":
-			return b.tasks(s, req, stdout, stderr)
 		case "whoami":
 			return b.whoami(s, req, stdout, stderr)
-		case "links":
-			return b.links(s, req, stdout, stderr)
 		}
 		fmt.Fprintf(stderr, "c3po: the broker does not do %q\n", req.Op)
 		return 2

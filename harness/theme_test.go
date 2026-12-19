@@ -196,24 +196,23 @@ func TestTesseractApplyThemeReadsOnlyTheWorktreeTheme(t *testing.T) {
 	assertRefused(t, s, "run", "tesseract")
 }
 
-// watch goes to the broker like inbox and read: outside a Session it is
-// refused as such, not as an unknown command, and inside one the broker
-// answers it.
-func TestWatchGoesToTheBroker(t *testing.T) {
-	t.Setenv(brokerwire.SocketEnv, "")
-	t.Setenv(brokerwire.RootSocketEnv, "")
-	for _, args := range [][]string{{"watch", "1"}} {
+// Messaging commands are unknown: send, inbox, read, watch, reply, tasks,
+// links, and link.
+func TestMessagingCommandsAreUnknown(t *testing.T) {
+	for _, args := range [][]string{
+		{"send", "r2d2", "1", "report"},
+		{"inbox"},
+		{"read", "1"},
+		{"watch", "1"},
+		{"reply", "1"},
+		{"tasks"},
+		{"links"},
+		{"link", "list"},
+	} {
 		var stdout, stderr bytes.Buffer
 		code := Run(args, &stdout, &stderr)
-		if code != 1 || !strings.Contains(stderr.String(), "not inside a harness Session") || strings.Contains(stderr.String(), "unknown command") {
-			t.Fatalf("%q outside a Session: %d %q", args, code, stderr.String())
+		if code != 2 || !strings.Contains(stderr.String(), "unknown command") {
+			t.Fatalf("%q: %d %q", args, code, stderr.String())
 		}
-	}
-	w := newWorld(t)
-	s := w.session()
-	t.Setenv(brokerwire.SocketEnv, s.Socket)
-	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"watch", "jfdi", "1"}, &stdout, &stderr); code == 0 || strings.Contains(stderr.String(), "watch jfdi <request>") {
-		t.Fatalf("watch jfdi in a Session: %d %q", code, stderr.String())
 	}
 }

@@ -423,8 +423,8 @@ start an agent inside the harness
   session this pane is in. In the root session the agent is the
   operator's own: c3po stamps the pane's root peer when it has none, opens
   a Session for it (a child of the root Session already running in that
-  pane, if one is), keeps its broker listening for whoami, inbox, read,
-  watch, links, tasks, send, and reply, and runs the agent unconfined, in
+  pane, if one is), keeps its broker listening for whoami, and runs the
+  agent unconfined, in
   this directory, with the operator's environment, and the harness
   guarantees nothing about what it does. Anywhere else the agent is confined: in a tmux session that is
   not managed, tesseract manage session makes it managed first, and a name
@@ -465,8 +465,7 @@ start an agent inside the harness
   On exit the broker reports each file changed outside it as a bypass.
   The launcher prints the Session's identity line, the one k2so harness
   whoami prints, and gives the agent the harness prompt: its own messaging
-  tool reaches only its subagents, peers are reached with k2so harness
-  send, and root cannot be messaged ([agents.<name>] prompt_args in the harness config).
+  tool reaches only its subagents ([agents.<name>] prompt_args in the harness config).
   Inside a Session, the same command asks the broker for a child Session,
   whichever agent the Session runs. --help, -h, help, --version, and
   version alone, and grok export, open none: the broker runs the agent's

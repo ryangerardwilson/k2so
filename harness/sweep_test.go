@@ -7,18 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/ryangerardwilson/k2so/internal/sqlxdb"
 )
 
 const day = int64(24 * 60 * 60)
-
-func sqlxdbQuery(t *testing.T, sql string, dest any) {
-	t.Helper()
-	if err := sqlxdb.Query(sql, dest); err != nil {
-		t.Fatal(err)
-	}
-}
 
 // endAt ends s as if at unix time t.
 func endAt(t *testing.T, s *Session, at int64) {
@@ -92,47 +83,5 @@ func TestTheSweepRemovesEndedSessionsUnusedFor30Days(t *testing.T) {
 	}
 	if out := sweepOnce(t, w.broker); out != "" {
 		t.Fatalf("a second sweep said %q", out)
-	}
-}
-
-// A task's log goes 30 days after its child ended, never while the child
-// is open.
-func TestTheSweepRemovesEndedAssignmentLogs(t *testing.T) {
-	w := newWorld(t)
-	w.broker.Config.Spawn = Limits{Depth: 2, FanOut: 8, Budget: 16}
-	w.broker.Config.Agents["claude"] = agentConfig{Binary: "/bin/sh", TaskArgs: []string{"-c", "true"}}
-	old := startAssignment
-	startAssignment = func(*Broker, int) error { return nil }
-	t.Cleanup(func() { startAssignment = old })
-	abc, a := w.peerSession("abc 3")
-	_, x := w.peerSession("xyz 1")
-	harness(t, "link", "grant", a, x, "task")
-	if _, errs, code := w.ask(abc, "", "send", "xyz", "1", "task", "--body", "go"); code != 0 {
-		t.Fatalf("send task: %s", errs)
-	}
-	var rows []struct {
-		ID    int    `json:"message_id"`
-		Child string `json:"child_session_id"`
-	}
-	sqlxdbQuery(t, "SELECT message_id, child_session_id FROM harness_assignment", &rows)
-	if len(rows) != 1 {
-		t.Fatalf("assignments %+v", rows)
-	}
-	log := w.broker.assignmentLog(rows[0].ID)
-	writeFile(t, log, "ran\n")
-	long := now() - 40*day
-	age(t, log, long)
-	sweepOnce(t, w.broker)
-	if !exists(log) {
-		t.Fatal("the log of an open task child was removed")
-	}
-	child, err := w.broker.fullSession(rows[0].Child)
-	if err != nil {
-		t.Fatal(err)
-	}
-	endAt(t, child, long)
-	sweepOnce(t, w.broker)
-	if exists(log) {
-		t.Fatal("the log of a task ended 40 days ago is still there")
 	}
 }

@@ -29,13 +29,6 @@ type Desk interface {
 	// Panes is how many panes the live managed session has; 0 when it is
 	// not a live managed session.
 	Panes(session string) (int, error)
-	// Notice shows line on the peer's pane once its agent is idle. It
-	// never types into the pane.
-	Notice(peer, line string) error
-	// Ask puts line into the peer's own conversation, typed into its pane
-	// as the agent's next prompt once the agent is idle. Only an ask uses
-	// it, and line never holds a message body.
-	Ask(peer, line string) error
 	// PaneSession is where a pane sits, read from tmux now.
 	PaneSession(pane string) (Place, error)
 	// Manage makes the live tmux session a managed work session.
@@ -148,16 +141,6 @@ func (d tesseractDesk) Panes(session string) (int, error) {
 		}
 	}
 	return n, nil
-}
-
-func (d tesseractDesk) Notice(peer, line string) error {
-	_, err := d.run("notice", "peer", peer, line)
-	return err
-}
-
-func (d tesseractDesk) Ask(peer, line string) error {
-	_, err := d.run("ask", "peer", peer, line)
-	return err
 }
 
 func (d tesseractDesk) PaneSession(pane string) (Place, error) {

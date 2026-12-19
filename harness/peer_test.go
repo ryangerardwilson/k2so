@@ -12,17 +12,11 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/version"
 )
 
-// fakeDesk stands in for tesseract: panes and addresses map to peer ids,
-// and notices are kept in order.
+// fakeDesk stands in for tesseract: panes and addresses map to peer ids.
 type fakeDesk struct {
 	mu        sync.Mutex
 	panes     map[string]string
 	addresses map[string]string
-	notices   []string
-	// asks are the lines typed into a peer's conversation, kept like
-	// notices; askErr makes Ask fail.
-	asks   []string
-	askErr error
 	// places is where each pane sits; managed are the sessions Manage
 	// made managed, and manageErr makes it fail. stamps is the peer
 	// StampPane stamps on a pane; starts are the StartSession calls.
@@ -31,28 +25,6 @@ type fakeDesk struct {
 	manageErr error
 	stamps    map[string]string
 	starts    []startCall
-}
-
-func (d *fakeDesk) Ask(peer, line string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.askErr != nil {
-		return d.askErr
-	}
-	d.asks = append(d.asks, peer+": "+line)
-	return nil
-}
-
-func (d *fakeDesk) asksFor(peer string) []string {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	var out []string
-	for _, n := range d.asks {
-		if line, ok := strings.CutPrefix(n, peer+": "); ok {
-			out = append(out, line)
-		}
-	}
-	return out
 }
 
 func (d *fakeDesk) PaneOwner(pane string) (string, error) {
@@ -94,25 +66,6 @@ func (d *fakeDesk) Panes(session string) (int, error) {
 		}
 	}
 	return n, nil
-}
-
-func (d *fakeDesk) Notice(peer, line string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.notices = append(d.notices, peer+": "+line)
-	return nil
-}
-
-func (d *fakeDesk) noticesFor(peer string) []string {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	var out []string
-	for _, n := range d.notices {
-		if line, ok := strings.CutPrefix(n, peer+": "); ok {
-			out = append(out, line)
-		}
-	}
-	return out
 }
 
 // place puts peer at address on the fake desk.

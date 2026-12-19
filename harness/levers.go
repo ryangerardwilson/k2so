@@ -31,11 +31,5 @@ var opLevers = map[string]string{
 	"agentread": "verified: an agent's help, version, or grok export, run with only the calling Session's scratch writable; it opens no Session",
 	"passmap":   "verified: a read of the credential map's names, orgs, and repos; no secret",
 	"launcher":  "reversible: a stage, applied by the operator with a backup",
-	"send":      "verified for a report and an ask, reversible for a task, whose child works on its own branch until merged",
-	"inbox":     "verified: a read",
-	"read":      "verified: a read that marks the receipt",
-	"reply":     "verified: one stored answer to an ask this peer received, sent back as a report",
-	"tasks":     "verified: a read of the tasks this peer sent and their runners' logs",
 	"whoami":    "verified: a read; a peerless Session first takes the peer tesseract names for its pane",
-	"links":     "verified: a read of this peer's standing links that a send would get through",
 }
