@@ -44,7 +44,7 @@ type Desk interface {
 }
 
 // Place is the tmux session a pane sits in: its name, its managed kind
-// (work, root, or "" when unmanaged), and the pid of the pane's first
+// (work, super, or "" when unmanaged), and the pid of the pane's first
 // process.
 type Place struct {
 	Session string
@@ -52,8 +52,8 @@ type Place struct {
 	PID     int
 }
 
-// rootSessionName is the permanent root session tesseract keeps.
-const rootSessionName = "root"
+// superSessionName is the permanent super session tesseract keeps.
+const superSessionName = "super"
 
 // tesseractDesk runs the tesseract on the operator's PATH, skipping the
 // Session shims, with the operator's environment.

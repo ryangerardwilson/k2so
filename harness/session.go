@@ -43,7 +43,7 @@ type Session struct {
 	PeerID string
 	// Extra are writable paths the parent granted the child.
 	Extra []string
-	// Unconfined is an agent the operator started in the root session: no
+	// Unconfined is an agent the operator started in the super session: no
 	// sandbox and no worktree, and its broker answers only its peer
 	// commands.
 	Unconfined bool

@@ -74,8 +74,8 @@ func (b *Broker) stop(s *Session) {
 
 func (b *Broker) handler(s *Session) brokerwire.Handler {
 	return func(req brokerwire.Request, stdout, stderr io.Writer) int {
-		if s.Unconfined && !rootPeerOps[req.Op] {
-			return refuseRootOp(s, req.Op, stderr)
+		if s.Unconfined && !superPeerOps[req.Op] {
+			return refuseSuperOp(s, req.Op, stderr)
 		}
 		switch req.Op {
 		case "patch", "create", "append", "delete", "move", "apply":

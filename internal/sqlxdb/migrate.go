@@ -282,6 +282,12 @@ func migrations() []migration {
 		// request_id. Checks keep pointing at their guard. Rollback: the
 		// previous binary expects the dropped tables.
 		{26, "drop-harness-root", harnessDropRoot},
+		// The operator peer kind root becomes super. The check constraint
+		// cannot be altered, so harness_peer is rebuilt and every root row
+		// is copied as super. Session triggers that allow a top-level
+		// Session to name a root peer are made again for super. Rollback:
+		// the previous binary writes kind root.
+		{27, "harness-peer-super", harnessPeerSuper},
 	}
 }
 
@@ -848,3 +854,25 @@ const harnessDropRoot = "" +
 	"SELECT id, name, kind, failure_class, evidence, removal_condition FROM temp.harness_guard_keep;\n" +
 	"DROP TABLE temp.harness_guard_keep;\n" +
 	"DROP TABLE IF EXISTS harness_root_request"
+
+// harnessPeerSuper renames peer kind root to super.
+const harnessPeerSuper = "" +
+	"CREATE TEMP TABLE harness_peer_keep AS SELECT id, CASE kind WHEN 'root' THEN 'super' ELSE kind END AS kind, opened_at, closed_at FROM harness_peer;\n" +
+	"PRAGMA defer_foreign_keys = ON;\n" +
+	"DROP TABLE harness_peer;\n" +
+	"CREATE TABLE harness_peer (\n" +
+	"  id TEXT PRIMARY KEY CHECK (id <> ''),\n" +
+	"  kind TEXT NOT NULL CHECK (kind IN ('harnessed', 'super')),\n" +
+	"  opened_at INTEGER NOT NULL,\n" +
+	"  closed_at INTEGER\n" +
+	") STRICT;\n" +
+	"INSERT INTO harness_peer(id, kind, opened_at, closed_at) SELECT id, kind, opened_at, closed_at FROM temp.harness_peer_keep;\n" +
+	"DROP TABLE temp.harness_peer_keep;\n" +
+	"DROP TRIGGER IF EXISTS harness_session_peer;\n" +
+	"DROP TRIGGER IF EXISTS harness_session_peer_kept;\n" +
+	"CREATE TRIGGER IF NOT EXISTS harness_session_peer BEFORE INSERT ON harness_session " +
+	"WHEN NEW.peer_id IS NOT NULL AND (NEW.parent_id IS NOT NULL OR COALESCE((SELECT kind FROM harness_peer WHERE id = NEW.peer_id), '') NOT IN ('harnessed', 'super')) " +
+	"BEGIN SELECT RAISE(ABORT, 'only a top-level session names a peer, and only a harnessed or super one'); END;\n" +
+	"CREATE TRIGGER IF NOT EXISTS harness_session_peer_kept BEFORE UPDATE OF peer_id ON harness_session " +
+	"WHEN NEW.peer_id IS NOT NULL AND (NEW.parent_id IS NOT NULL OR COALESCE((SELECT kind FROM harness_peer WHERE id = NEW.peer_id), '') NOT IN ('harnessed', 'super')) " +
+	"BEGIN SELECT RAISE(ABORT, 'only a top-level session names a peer, and only a harnessed or super one'); END"

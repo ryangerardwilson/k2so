@@ -31,9 +31,9 @@ func forkPeer(t *testing.T, w *world, agent string, position int) *Session {
 }
 
 // A missing or extra word, a position that is not a positive number, and
-// root are refused before anything is asked.
+// super are refused before anything is asked.
 func TestForkAddress(t *testing.T) {
-	for _, args := range [][]string{{"abc"}, {"abc", "1", "2"}, {"abc", "x"}, {"abc", "0"}, {"root", "1"}} {
+	for _, args := range [][]string{{"abc"}, {"abc", "1", "2"}, {"abc", "x"}, {"abc", "0"}, {"super", "1"}} {
 		if _, _, why := forkAddress(args); why == "" {
 			t.Fatalf("%v was allowed", args)
 		}

@@ -29,14 +29,14 @@ const forkUsage = "usage: k2so fork <session> <position>"
 const ForkHelp = `k2so fork <session> <position>
 fork a peer's agent into this pane
 
-  The address is the one tesseract resolve peer takes; root is not a fork
+  The address is the one tesseract resolve peer takes; super is not a fork
   target. c3po reads the agent and Session of that peer's open Session, as
   k2so harness peer status prints them, finds its conversation in the
   agent's own index, and starts the same agent here, in this process, as
   a normal harness start from the source repo: claude and grok with
   --resume <id> --fork-session, codex with fork <id>. The fork gets a new
   Session and worktree and leaves the source running in its own. It is
-  confined unless this pane is in the root session. It refuses inside a
+  confined unless this pane is in the super session. It refuses inside a
   Session, outside tmux, and for an address with no live claude, codex,
   or grok Session. tesseract fork <session> <position> runs this.
 `
@@ -93,8 +93,8 @@ func forkAddress(args []string) (string, int, string) {
 	if err != nil || position < 1 {
 		return "", 0, fmt.Sprintf("position %q is not a positive number; %s", args[1], forkUsage)
 	}
-	if args[0] == rootSessionName {
-		return "", 0, "root is not a fork target"
+	if args[0] == superSessionName {
+		return "", 0, "super is not a fork target"
 	}
 	return args[0], position, ""
 }

@@ -13,7 +13,7 @@ import (
 // Start is what k2so claude, codex, and grok run, and so what the bare
 // names run through the account dispatchers. It selects the agent's
 // account when its variable is unset, then asks tesseract, which reads
-// tmux, where this pane is. In the root session it runs the agent
+// tmux, where this pane is. In the super session it runs the agent
 // unconfined and recorded. Inside a Session it asks the broker for a
 // child. In a session that is not managed it has tesseract manage it
 // first. Then the agent starts confined, as Launch starts it. Outside tmux,
@@ -27,12 +27,12 @@ func (l Launcher) Start(agent string, args []string) int {
 	if pane != "" {
 		place, where = b.desk().PaneSession(pane)
 	}
-	if where == nil && place.Session == rootSessionName {
+	if where == nil && place.Session == superSessionName {
 		if !descends(place.PID) {
-			fmt.Fprintf(l.Stderr, "c3po: tmux says pane %s is in the root session, but this process does not run in that pane; not starting %s\n", pane, agent)
+			fmt.Fprintf(l.Stderr, "c3po: tmux says pane %s is in the super session, but this process does not run in that pane; not starting %s\n", pane, agent)
 			return 1
 		}
-		return l.launchRoot(agent, args, pane)
+		return l.launchSuper(agent, args, pane)
 	}
 	if brokerwire.Socket() != "" && os.Getenv(brokerwire.SessionEnv) != "" {
 		return l.Launch(agent, args)

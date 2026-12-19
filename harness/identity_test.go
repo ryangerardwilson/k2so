@@ -122,12 +122,12 @@ func TestPromptArgsPerAgent(t *testing.T) {
 	}
 }
 
-// A root agent the operator starts is told what root is, and that other
-// root peers may exist.
-func TestARootAgentIsToldWhatRootIs(t *testing.T) {
-	for _, fact := range []string{"Root is the operator's own agent", "Other root peers may be running"} {
-		if !strings.Contains(rootSessionPrompt, fact) {
-			t.Fatalf("root prompt %q lacks %q", rootSessionPrompt, fact)
+// A super agent the operator starts is told what super is, and that other
+// super peers may exist.
+func TestASuperAgentIsToldWhatSuperIs(t *testing.T) {
+	for _, fact := range []string{"Super is the operator's own agent", "Other super peers may be running"} {
+		if !strings.Contains(superSessionPrompt, fact) {
+			t.Fatalf("super prompt %q lacks %q", superSessionPrompt, fact)
 		}
 	}
 }

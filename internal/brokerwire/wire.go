@@ -20,9 +20,12 @@ const (
 	SocketEnv = "C3PO_BROKER"
 	// SessionEnv names the Session inside a sandbox.
 	SessionEnv = "C3PO_SESSION"
-	// RootSocketEnv names the broker of an unconfined root-session agent.
+	// SuperSocketEnv names the broker of an unconfined super-session agent.
 	// It answers that agent's peer commands, whoami among them; c3po ast
-	// never sends a write there, since a root agent writes for itself.
+	// never sends a write there, since a super agent writes for itself.
+	SuperSocketEnv = "C3PO_SUPER_BROKER"
+	// RootSocketEnv is the earlier name of SuperSocketEnv. A process that
+	// still has only this name keeps using that socket.
 	RootSocketEnv = "C3PO_ROOT_BROKER"
 )
 
@@ -54,9 +57,12 @@ func Socket() string {
 }
 
 // PeerSocket is the broker that answers this process's peer commands: the
-// sandbox's broker, or a root-session agent's, or "".
+// sandbox's broker, or a super-session agent's, or "".
 func PeerSocket() string {
 	if sock := Socket(); sock != "" {
+		return sock
+	}
+	if sock := os.Getenv(SuperSocketEnv); sock != "" {
 		return sock
 	}
 	return os.Getenv(RootSocketEnv)

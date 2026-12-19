@@ -18,7 +18,7 @@ import (
 // meaning; tesseract stamps it on the pane and resolves an address such as
 // "abc 3" to it. c3po owns the peer row.
 
-const peerUsage = "usage: k2so harness peer open [--root] | peer close <id> | peer list | peer status [--json]"
+const peerUsage = "usage: k2so harness peer open [--super] | peer close <id> | peer list | peer status [--json]"
 
 // outsideSessions refuses an operator command inside a Session, where an
 // agent would be acting as the operator.
@@ -36,10 +36,10 @@ func peerCommand(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	switch {
-	case len(args) >= 1 && args[0] == "open" && (len(args) == 1 || len(args) == 2 && args[1] == "--root"):
+	case len(args) >= 1 && args[0] == "open" && (len(args) == 1 || len(args) == 2 && args[1] == "--super"):
 		kind := "harnessed"
 		if len(args) == 2 {
-			kind = "root"
+			kind = "super"
 		}
 		id, err := openPeer(kind)
 		if err != nil {

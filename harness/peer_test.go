@@ -124,7 +124,7 @@ func openTestPeer(t *testing.T, args ...string) string {
 func TestPeerOpenCloseAndList(t *testing.T) {
 	newWorld(t)
 	p := openTestPeer(t)
-	r := openTestPeer(t, "--root")
+	r := openTestPeer(t, "--super")
 	if len(p) != 16 || p == r {
 		t.Fatalf("ids %q %q", p, r)
 	}
@@ -132,8 +132,11 @@ func TestPeerOpenCloseAndList(t *testing.T) {
 		t.Fatal("close")
 	}
 	out, _, _ := harness(t, "peer", "list")
-	if !strings.Contains(out, p+"\tharnessed\tclosed\t-") || !strings.Contains(out, r+"\troot\topen\t-") {
+	if !strings.Contains(out, p+"\tharnessed\tclosed\t-") || !strings.Contains(out, r+"\tsuper\topen\t-") {
 		t.Fatalf("list:\n%s", out)
+	}
+	if _, _, code := harness(t, "peer", "open", "--root"); code == 0 {
+		t.Fatal("peer open --root succeeded")
 	}
 }
 

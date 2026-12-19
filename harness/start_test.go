@@ -129,25 +129,25 @@ func TestASessionThatCannotBeManagedRefusesTheStart(t *testing.T) {
 	}
 }
 
-// rootWorld is a world whose test process sits in pane %5 of the root
-// session, a pane with no peer yet that tesseract stamps with a root peer
-// placed at root 1.
-func rootWorld(t *testing.T) (*world, string) {
+// superWorld is a world whose test process sits in pane %5 of the super
+// session, a pane with no peer yet that tesseract stamps with a super peer
+// placed at super 1.
+func superWorld(t *testing.T) (*world, string) {
 	w := newWorld(t)
-	w.inPane("root", "root")
-	peer := openTestPeer(t, "--root")
+	w.inPane("super", "super")
+	peer := openTestPeer(t, "--super")
 	w.desk.stamps = map[string]string{"%5": peer}
-	w.desk.place("root 1", peer)
+	w.desk.place("super 1", peer)
 	w.broker.Env = append(w.broker.Env, "WAYLAND_DISPLAY=wayland-1", "C3PO_BROKER=/stale", "C3PO_SESSION=stale")
 	return w, peer
 }
 
-// A bare name in the root session is not confined: it writes the repo,
+// A bare name in the super session is not confined: it writes the repo,
 // keeps Wayland and the operator's environment, gets no sandbox broker,
-// and records a Session on the pane's root peer, stamped now, whose
+// and records a Session on the pane's super peer, stamped now, whose
 // broker answers whoami and refuses what the agent does itself.
-func TestABareNameInTheRootSessionIsUnconfinedAndRecorded(t *testing.T) {
-	w, peer := rootWorld(t)
+func TestABareNameInTheSuperSessionIsUnconfinedAndRecorded(t *testing.T) {
+	w, peer := superWorld(t)
 	self := w.broker.Self
 	script := "echo x > a.txt && echo wrote; echo \"wayland=$WAYLAND_DISPLAY broker=$C3PO_BROKER session=$C3PO_SESSION\"; " +
 		self + " harness whoami; " + self + " harness lease job x; echo \"lease=$?\""
@@ -156,10 +156,10 @@ func TestABareNameInTheRootSessionIsUnconfinedAndRecorded(t *testing.T) {
 		t.Fatalf("exit %d: %q %s", code, out, errs)
 	}
 	if readFile(t, filepath.Join(w.repo, "a.txt")) != "x\n" || !strings.Contains(out, "wrote\n") {
-		t.Fatalf("the root agent could not write the repo: %q %s", out, errs)
+		t.Fatalf("the super agent could not write the repo: %q %s", out, errs)
 	}
 	if !strings.Contains(out, "wayland=wayland-1 broker= session=\n") {
-		t.Fatalf("the root agent's environment: %q", out)
+		t.Fatalf("the super agent's environment: %q", out)
 	}
 	var rows []struct {
 		ID     string `json:"id"`
@@ -172,31 +172,31 @@ func TestABareNameInTheRootSessionIsUnconfinedAndRecorded(t *testing.T) {
 	}
 	r := rows[0]
 	if r.Peer != peer || r.Parent != "" || r.Ended == 0 {
-		t.Fatalf("root session %+v, peer %s", r, peer)
+		t.Fatalf("super session %+v, peer %s", r, peer)
 	}
-	if !strings.Contains(out, "session "+r.ID+", peer "+peer+" at root 1\n") || !strings.Contains(errs, "(root, unconfined)") {
+	if !strings.Contains(out, "session "+r.ID+", peer "+peer+" at super 1\n") || !strings.Contains(errs, "(super, unconfined)") {
 		t.Fatalf("whoami: %q %s", out, errs)
 	}
-	if !strings.Contains(out, "lease=2\n") || !strings.Contains(errs, "is the operator's root agent, outside the sandbox") {
-		t.Fatalf("the root broker took a lease: %q %s", out, errs)
+	if !strings.Contains(out, "lease=2\n") || !strings.Contains(errs, "is the operator's super agent, outside the sandbox") {
+		t.Fatalf("the super broker took a lease: %q %s", out, errs)
 	}
 	if n, _ := countWhere("harness_task", "status = 'ended'"); n != 1 {
-		t.Fatal("the root Session's Task did not end")
+		t.Fatal("the super Session's Task did not end")
 	}
 }
 
-// A bare name started by the root agent in its own pane is root again: a
-// child root Session of the one running there, unconfined, acting for the
+// A bare name started by the super agent in its own pane is super again: a
+// child super Session of the one running there, unconfined, acting for the
 // same peer.
-func TestARootAgentsBareNameIsRootAgain(t *testing.T) {
-	w, peer := rootWorld(t)
+func TestASuperAgentsBareNameIsSuperAgain(t *testing.T) {
+	w, peer := superWorld(t)
 	gate := filepath.Join(t.TempDir(), "gate")
 	done := make(chan int, 1)
 	go func() {
 		_, _, code := w.start(w.repo, "-c", gated("true", gate))
 		done <- code
 	}()
-	waitFor(t, "the outer root Session", func() bool {
+	waitFor(t, "the outer super Session", func() bool {
 		n, _ := countWhere("harness_session", "peer_id = "+q(peer)+" AND ended_at IS NULL")
 		return n == 1
 	})
@@ -205,19 +205,19 @@ func TestARootAgentsBareNameIsRootAgain(t *testing.T) {
 	if outer := <-done; code != 0 || outer != 0 || out != "inner\n" || readFile(t, filepath.Join(w.repo, "b.txt")) != "y\n" {
 		t.Fatalf("inner %d %q %s, outer %d", code, out, errs, outer)
 	}
-	if !strings.Contains(errs, "acting for peer "+peer+" at root 1 (root, unconfined)") {
+	if !strings.Contains(errs, "acting for peer "+peer+" at super 1 (super, unconfined)") {
 		t.Fatalf("identity: %s", errs)
 	}
 	if n, _ := countWhere("harness_session", "parent_id IS NOT NULL AND peer_id IS NULL AND parent_id = (SELECT id FROM harness_session WHERE peer_id = "+q(peer)+")"); n != 1 {
-		t.Fatal("the inner root agent is not a child of the outer one")
+		t.Fatal("the inner super agent is not a child of the outer one")
 	}
 }
 
-// tmux naming the root session is not enough: the pane's process must be
+// tmux naming the super session is not enough: the pane's process must be
 // an ancestor of this one.
-func TestARootPaneThisProcessIsNotInIsRefused(t *testing.T) {
-	w, _ := rootWorld(t)
-	w.desk.places["%5"] = Place{Session: "root", Kind: "root", PID: 1}
+func TestASuperPaneThisProcessIsNotInIsRefused(t *testing.T) {
+	w, _ := superWorld(t)
+	w.desk.places["%5"] = Place{Session: "super", Kind: "super", PID: 1}
 	out, errs, code := w.start(w.repo, "-c", "echo ran")
 	if code != 1 || out != "" || !strings.Contains(errs, "does not run in that pane") {
 		t.Fatalf("exit %d: %q %s", code, out, errs)
@@ -305,7 +305,7 @@ func TestAChildOfAConfinedSessionStaysConfined(t *testing.T) {
 // The account is selected before the agent's program is looked up, and
 // the program is the real one past Omarchy's dispatcher directory.
 func TestTheAccountIsSelectedBeforeTheAgentStarts(t *testing.T) {
-	w, _ := rootWorld(t)
+	w, _ := superWorld(t)
 	accountHome = func(agent string, _ []string) (string, bool) { return "/accounts/" + agent, true }
 	dispatchers := filepath.Join(t.TempDir(), accountDispatchers)
 	real := t.TempDir()

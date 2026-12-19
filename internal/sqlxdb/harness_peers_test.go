@@ -72,7 +72,7 @@ func TestHarnessPeersKeepsSessions(t *testing.T) {
 	if err := migrate(path); err != nil {
 		t.Fatal(err)
 	}
-	if err := sqliteExec(path, "INSERT INTO harness_peer(id, kind, opened_at) VALUES ('p1', 'harnessed', 1), ('r1', 'root', 1);\n"+
+	if err := sqliteExec(path, "INSERT INTO harness_peer(id, kind, opened_at) VALUES ('p1', 'harnessed', 1), ('r1', 'super', 1);\n"+
 		"UPDATE harness_session SET peer_id = 'p1' WHERE id = 's1'"); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestHarnessSessionRootPeer(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused(t, path, session("s0", "NULL", "'r1'"), "a session named a root peer before version 23")
-	if err := migrate(path); err != nil {
+	if err := sqliteExec(path, migrationScript(migrations()[22])); err != nil {
 		t.Fatal(err)
 	}
 	rerun(t, path, 23)
@@ -125,6 +125,36 @@ func TestHarnessSessionRootPeer(t *testing.T) {
 	refused(t, path, "UPDATE harness_session SET peer_id = 'r1' WHERE id = 's3'", "a child took a root peer")
 	wantJSON(t, path, "SELECT id, parent_id, peer_id FROM harness_session ORDER BY id",
 		`[{"id":"s1","parent_id":null,"peer_id":"r1"},{"id":"s2","parent_id":null,"peer_id":"p1"},{"id":"s3","parent_id":"s1","peer_id":null}]`)
+	if err := migrate(path); err != nil {
+		t.Fatal(err)
+	}
+	wantJSON(t, path, "SELECT id, kind FROM harness_peer ORDER BY id", `[{"id":"p1","kind":"harnessed"},{"id":"r1","kind":"super"}]`)
+	noDanglingKeys(t, path)
+}
+
+// Version 27 rewrites peer kind root to super. A stored root peer becomes
+// super, a new root peer is refused, a top-level Session still names a
+// super peer, and the migration is safe to apply twice.
+func TestHarnessPeerSuperRenamesRoot(t *testing.T) {
+	path := migrateTo(t, 26)
+	session := func(id, parent, peer string) string {
+		return "INSERT INTO harness_session(id, task_id, agent, parent_id, repo, worktree, branch, base, scratch_dir, build_dir, started_at, peer_id) " +
+			"VALUES ('" + id + "', 't1', 'claude', " + parent + ", '/r', '/w" + id + "', '', '', '/s', '/b', 3, " + peer + ")"
+	}
+	if err := sqliteExec(path, "INSERT INTO harness_task(id, repo, requested_at, status) VALUES ('t1', '/r', 1, 'running');\n"+
+		"INSERT INTO harness_peer(id, kind, opened_at) VALUES ('p1', 'harnessed', 1), ('r1', 'root', 1)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(path); err != nil {
+		t.Fatal(err)
+	}
+	rerun(t, path, 27)
+	rerun(t, path, 27)
+	wantJSON(t, path, "SELECT id, kind FROM harness_peer ORDER BY id", `[{"id":"p1","kind":"harnessed"},{"id":"r1","kind":"super"}]`)
+	refused(t, path, "INSERT INTO harness_peer(id, kind, opened_at) VALUES ('r2', 'root', 1)", "a root peer was recorded after version 27")
+	if err := sqliteExec(path, session("s1", "NULL", "'r1'")); err != nil {
+		t.Fatalf("a top-level session could not name its super peer: %v", err)
+	}
 	noDanglingKeys(t, path)
 }
 

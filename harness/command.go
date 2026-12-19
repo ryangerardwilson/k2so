@@ -251,9 +251,9 @@ the launcher's broker, from inside a Session, and its setup outside
     and prints the live path. The hash is the one the stage printed: when
     the staged bytes' sha256 differs, nothing is written and the current
     hash is printed
-  k2so harness peer open [--root] | peer close <id> | peer list | peer status [--json]
+  k2so harness peer open [--super] | peer close <id> | peer list | peer status [--json]
     tesseract opens a peer for each pane of a managed session and stamps
-    its id on the pane; root for a pane of the root session. The operator
+    its id on the pane; super for a pane of the super session. The operator
     or tesseract runs these outside every Session. k2so claude, codex, and
     grok ask tesseract resolve session $TMUX_PANE where they run, and
     tesseract resolve pane $TMUX_PANE which peer they run as, and

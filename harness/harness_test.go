@@ -74,6 +74,7 @@ func newWorld(t *testing.T) *world {
 	t.Setenv("SQLX_RUNTIME", "")
 	t.Setenv("C3PO_BROKER", "")
 	t.Setenv("C3PO_SESSION", "")
+	t.Setenv("C3PO_SUPER_BROKER", "")
 	t.Setenv("C3PO_ROOT_BROKER", "")
 	// No test reaches the operator's tmux or Omarchy's account helper.
 	t.Setenv("TMUX", "")

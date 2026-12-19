@@ -420,9 +420,9 @@ start an agent inside the harness
   and run it, and it selects the account itself (omarchy-agent-account-home)
   when CLAUDE_CONFIG_DIR, CODEX_HOME, or GROK_HOME is unset, before it looks
   for the agent's program. It asks tesseract, which reads tmux, which
-  session this pane is in. In the root session the agent is the
-  operator's own: c3po stamps the pane's root peer when it has none, opens
-  a Session for it (a child of the root Session already running in that
+  session this pane is in. In the super session the agent is the
+  operator's own: c3po stamps the pane's super peer when it has none, opens
+  a Session for it (a child of the super Session already running in that
   pane, if one is), keeps its broker listening for whoami, and runs the
   agent unconfined, in
   this directory, with the operator's environment, and the harness
