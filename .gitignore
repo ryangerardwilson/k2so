@@ -1,0 +1,5 @@
+/k2so
+/bin/
+*.test
+*.out
+dist/
