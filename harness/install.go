@@ -11,9 +11,9 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/brokerwire"
 )
 
-const installUsage = "usage: c3po harness install [--session <id>]"
+const installUsage = "usage: k2so harness install [--session <id>]"
 
-// parseInstall reads c3po harness install [--session <id>]. It takes no
+// parseInstall reads k2so harness install [--session <id>]. It takes no
 // path, repo, or installer argument: the checkout is the one listed under
 // [[task]] for the target Session's repo.
 func parseInstall(args []string) (string, error) {
@@ -26,7 +26,7 @@ func parseInstall(args []string) (string, error) {
 	return "", fmt.Errorf("%s", installUsage)
 }
 
-// install is c3po harness install from inside s: the broker runs the
+// install is k2so harness install from inside s: the broker runs the
 // [[task]] checkout's install.sh from outside the sandbox, as the
 // operator, after that checkout is clean and HEAD is origin/main. The
 // Session still cannot write the live install paths. The install is a run

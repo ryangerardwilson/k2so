@@ -9,15 +9,15 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/vercheck"
 )
 
-const commitUsage = "usage: c3po harness commit [-m <message>] [--session <id>]"
+const commitUsage = "usage: k2so harness commit [-m <message>] [--session <id>]"
 
-// commitRequest is one parsed c3po harness commit. msg is "" when -m is not
+// commitRequest is one parsed k2so harness commit. msg is "" when -m is not
 // given, and session is "" when --session is not.
 type commitRequest struct {
 	msg, session string
 }
 
-// parseCommit reads c3po harness commit [-m <message>] [--session <id>]. It
+// parseCommit reads k2so harness commit [-m <message>] [--session <id>]. It
 // takes no path, repo, or branch: the worktree and branch are the target
 // Session's.
 func parseCommit(args []string) (commitRequest, error) {
@@ -37,7 +37,7 @@ func parseCommit(args []string) (commitRequest, error) {
 	return r, nil
 }
 
-// commit is c3po harness commit from inside s. The broker holds its write
+// commit is k2so harness commit from inside s. The broker holds its write
 // lock for the git it runs.
 func (b *Broker) commit(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	b.mu.Lock()
@@ -45,7 +45,7 @@ func (b *Broker) commit(s *Session, req brokerwire.Request, stdout, stderr io.Wr
 	return runCommit(s, req.Args, stdout, stderr)
 }
 
-// commitCommand is c3po harness commit run outside a Session, where
+// commitCommand is k2so harness commit run outside a Session, where
 // --session is required.
 func commitCommand(args []string, stdout, stderr io.Writer) int {
 	r, err := parseCommit(args)
@@ -53,7 +53,7 @@ func commitCommand(args []string, stdout, stderr io.Writer) int {
 		err = fmt.Errorf("outside a harness Session, --session <id> is required; %s", commitUsage)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po harness commit: %s\n", err)
+		fmt.Fprintf(stderr, "k2so harness commit: %s\n", err)
 		return 2
 	}
 	return runCommit(nil, args, stdout, stderr)

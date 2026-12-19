@@ -199,7 +199,7 @@ func gitPointer(worktree, path string) bool {
 }
 
 // otherRepoHint names the way to change path when it sits in a git
-// repository other than the Session's: c3po harness apply when it is the
+// repository other than the Session's: k2so harness apply when it is the
 // worktree of a task this Session requested, and otherwise a task Session
 // on that repo.
 func otherRepoHint(s *Session, path string) string {
@@ -219,9 +219,9 @@ func otherRepoHint(s *Session, path string) string {
 		return ""
 	}
 	if task := requestedTask(s, root); task != "" {
-		return fmt.Sprintf("; %s is the worktree of task session %s, which this Session requested: to apply a diff the task left in its scratch, run `c3po harness apply --session %s <diff>`", root, task, task)
+		return fmt.Sprintf("; %s is the worktree of task session %s, which this Session requested: to apply a diff the task left in its scratch, run `k2so harness apply --session %s <diff>`", root, task, task)
 	}
-	return fmt.Sprintf("; to change %s, run `c3po harness task --repo %s <agent>`", root, root)
+	return fmt.Sprintf("; to change %s, run `k2so harness task --repo %s <agent>`", root, root)
 }
 
 // readOnly refuses a write, a merge, or a commit from a read-only Session, as a

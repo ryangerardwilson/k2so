@@ -8,9 +8,9 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/brokerwire"
 )
 
-// spawnRequest is a child a Session asks for: c3po harness spawn <agent>
+// spawnRequest is a child a Session asks for: k2so harness spawn <agent>
 // [--writable <path>]... [--lease <kind>:<name>]... [-- args...]. Inside a
-// sandbox the shims send c3po claude, codex, and grok here with no extras.
+// sandbox the shims send k2so claude, codex, and grok here with no extras.
 type spawnRequest struct {
 	agent    string
 	writable []string
@@ -23,7 +23,7 @@ type leaseName struct{ kind, name string }
 func parseSpawn(args []string) (spawnRequest, error) {
 	var r spawnRequest
 	if len(args) == 0 {
-		return r, fmt.Errorf("usage: c3po harness spawn <agent> [--writable <path>]... [--lease <kind>:<name>]... [-- args...]")
+		return r, fmt.Errorf("usage: k2so harness spawn <agent> [--writable <path>]... [--lease <kind>:<name>]... [-- args...]")
 	}
 	r.agent = args[0]
 	for i := 1; i < len(args); i++ {

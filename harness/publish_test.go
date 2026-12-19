@@ -81,7 +81,7 @@ func TestAPushFastForwards(t *testing.T) {
 	}
 }
 
-// From inside the sandbox, c3po harness push reaches the broker, which
+// From inside the sandbox, k2so harness push reaches the broker, which
 // pushes with git outside it.
 func TestAPushFromInsideASession(t *testing.T) {
 	needLandlock(t)

@@ -17,19 +17,19 @@ import (
 // meaning; tesseract stamps it on the pane and resolves an address such as
 // "abc 3" to it at send time. c3po owns the peer row.
 
-const peerUsage = "usage: c3po harness peer open [--root] | peer close <id> | peer list | peer status [--json]"
+const peerUsage = "usage: k2so harness peer open [--root] | peer close <id> | peer list | peer status [--json]"
 
 // outsideSessions refuses an operator command inside a Session, where an
 // agent would be acting as the operator.
 func outsideSessions(command string, stderr io.Writer) bool {
 	if brokerwire.Socket() != "" || os.Getenv(brokerwire.SessionEnv) != "" {
-		fmt.Fprintf(stderr, "c3po harness %s: only the operator runs this, outside every Session\n", command)
+		fmt.Fprintf(stderr, "k2so harness %s: only the operator runs this, outside every Session\n", command)
 		return false
 	}
 	return true
 }
 
-// peerCommand is c3po harness peer, which tesseract and the operator run.
+// peerCommand is k2so harness peer, which tesseract and the operator run.
 func peerCommand(args []string, stdout, stderr io.Writer) int {
 	if !outsideSessions("peer", stderr) {
 		return 1
@@ -107,7 +107,7 @@ func (b *Broker) launchPeer(pane, self string, stderr io.Writer) (string, string
 	if n, err := countWhere("harness_peer", "id = "+q(peer)+" AND kind = 'harnessed' AND closed_at IS NULL"); err != nil {
 		return "", "", err
 	} else if n == 0 {
-		return "", fmt.Sprintf("pane %s is peer %s, which c3po has no open harnessed record of; the operator checks c3po harness peer list", pane, peer), nil
+		return "", fmt.Sprintf("pane %s is peer %s, which c3po has no open harnessed record of; the operator checks k2so harness peer list", pane, peer), nil
 	}
 	live, err := b.liveSessionOf(peer, self, stderr)
 	if err != nil {
@@ -143,7 +143,7 @@ func (b *Broker) bind(s *Session, stderr io.Writer) string {
 		return ""
 	}
 	if s.ParentID != "" || s.RequestedBy != "" {
-		return "it is a child or task Session and acts for the peer of the Session that opened it, which has none either; c3po harness whoami there says why"
+		return "it is a child or task Session and acts for the peer of the Session that opened it, which has none either; k2so harness whoami there says why"
 	}
 	peer, why, err := b.launchPeer(s.Pane, s.ID, stderr)
 	var busy busyPeer
@@ -199,10 +199,10 @@ func (b *Broker) identity(s *Session, why string) string {
 	return fmt.Sprintf("session %s, peer %s at %s", s.ID, peer, where)
 }
 
-// whoami is c3po harness whoami: the Session's identity line.
+// whoami is k2so harness whoami: the Session's identity line.
 func (b *Broker) whoami(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	if len(req.Args) != 0 {
-		fmt.Fprintln(stderr, "usage: c3po harness whoami")
+		fmt.Fprintln(stderr, "usage: k2so harness whoami")
 		return 2
 	}
 	fmt.Fprintln(stdout, b.identity(s, b.bind(s, stderr)))
@@ -267,13 +267,13 @@ func staleSessions() ([]StaleSession, error) {
 	return rows, err
 }
 
-// staleCommand is c3po harness stale [--json].
+// staleCommand is k2so harness stale [--json].
 func staleCommand(args []string, stdout, stderr io.Writer) int {
 	if !outsideSessions("stale", stderr) {
 		return 1
 	}
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
-		fmt.Fprintln(stderr, "usage: c3po harness stale [--json]")
+		fmt.Fprintln(stderr, "usage: k2so harness stale [--json]")
 		return 2
 	}
 	rows, err := staleSessions()

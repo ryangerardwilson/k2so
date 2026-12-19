@@ -22,7 +22,7 @@ const awsWait = 30 * time.Minute
 // supplied.
 var awsCredentialEnv = []string{"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_SHARED_CREDENTIALS_FILE"}
 
-// awsCommand is c3po harness aws, which the aws shim in a Session runs.
+// awsCommand is k2so harness aws, which the aws shim in a Session runs.
 // Inside a Session it is a request to the broker, the only party that
 // reads ~/.aws. Outside a Session it runs the aws on PATH past the shims.
 func awsCommand(args []string, stdout, stderr io.Writer) int {

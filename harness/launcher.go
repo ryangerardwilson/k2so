@@ -10,7 +10,7 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/brokerwire"
 )
 
-// launcherScript is the default of the one live file c3po harness launcher
+// launcherScript is the default of the one live file k2so harness launcher
 // stages and launcher apply writes: the script Super+B runs. [launcher]
 // path in the harness config replaces it. The source is the same path in
 // the Session's worktree and the destination is the same path under the
@@ -26,7 +26,7 @@ const (
 	launcherBackup  = "launcher.backup"
 )
 
-// launcherCommand is c3po harness launcher. Inside a Session it takes no
+// launcherCommand is k2so harness launcher. Inside a Session it takes no
 // arguments: the broker stages the worktree's script for the operator.
 // Outside one, apply --session <id> --expect-hash <sha256> is the operator
 // writing that stage onto the live script.
@@ -37,11 +37,11 @@ func launcherCommand(args []string, stdout, stderr io.Writer) int {
 		})
 	}
 	if len(args) > 0 {
-		fmt.Fprintln(stderr, "c3po harness launcher: takes no arguments; it stages the launcher script from this Session's worktree")
+		fmt.Fprintln(stderr, "k2so harness launcher: takes no arguments; it stages the launcher script from this Session's worktree")
 		return 2
 	}
 	if brokerwire.Socket() == "" {
-		fmt.Fprintln(stderr, "c3po harness launcher: not inside a harness Session; run it inside one, where the broker stages the launcher script, then apply it with c3po harness launcher apply --session <id> --expect-hash <sha256>")
+		fmt.Fprintln(stderr, "k2so harness launcher: not inside a harness Session; run it inside one, where the broker stages the launcher script, then apply it with k2so harness launcher apply --session <id> --expect-hash <sha256>")
 		return 1
 	}
 	return toBroker("launcher", nil, stdout, stderr)
@@ -104,13 +104,13 @@ func (b *Broker) launcher(s *Session, req brokerwire.Request, stdout, stderr io.
 		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
 	}
 	hash := stageHash(body)
-	apply := fmt.Sprintf("c3po harness launcher apply --session %s --expect-hash %s", s.ID, hash)
+	apply := fmt.Sprintf("k2so harness launcher apply --session %s --expect-hash %s", s.ID, hash)
 	fmt.Fprintf(stdout, "staged %s, sha256 %s; operator applies with: %s\n", pending, hash, apply)
 	b.copyApplyLine(apply, stderr)
 	return 0
 }
 
-// launcherApply is the operator's c3po harness launcher apply --session
+// launcherApply is the operator's k2so harness launcher apply --session
 // <id> --expect-hash <sha256>. It reads only the bytes the broker staged
 // for that Session and refuses, writing nothing, unless their SHA-256 is
 // hash: a stage made after the operator's review is not applied. Then it
@@ -120,18 +120,18 @@ func (b *Broker) launcher(s *Session, req brokerwire.Request, stdout, stderr io.
 func (b *Broker) launcherApply(id, hash string, stdout, stderr io.Writer) int {
 	s, err := stagedSession(id)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po harness launcher apply:", err)
+		fmt.Fprintln(stderr, "k2so harness launcher apply:", err)
 		return 1
 	}
 	rel, err := b.Config.launcherPath()
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po harness launcher apply:", err)
+		fmt.Fprintln(stderr, "k2so harness launcher apply:", err)
 		return 1
 	}
 	live := filepath.Join(b.Host.Home, rel)
 	detail := "apply launcher " + live
 	refuse := func(why string) int {
-		fmt.Fprintln(stderr, "c3po harness launcher apply:", why)
+		fmt.Fprintln(stderr, "k2so harness launcher apply:", why)
 		if err := refuseStep(s.ID, "run", detail, "launcher", why); err != nil {
 			fmt.Fprintf(stderr, "c3po: record: %s\n", err)
 		}

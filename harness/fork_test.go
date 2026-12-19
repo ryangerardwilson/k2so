@@ -43,7 +43,7 @@ func TestForkAddress(t *testing.T) {
 	}
 }
 
-// Inside a Session c3po fork prints one line and starts nothing.
+// Inside a Session k2so fork prints one line and starts nothing.
 func TestForkRefusesInsideASession(t *testing.T) {
 	t.Setenv("C3PO_SESSION", "s1")
 	var out, errb bytes.Buffer

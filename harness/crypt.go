@@ -23,7 +23,7 @@ var (
 	cryptReadFlags = map[string]bool{"-l": true, "--show": true, "--load": true}
 )
 
-// nebulaCommand is c3po harness nebula, which the nebula shim in a Session
+// nebulaCommand is k2so harness nebula, which the nebula shim in a Session
 // runs. Inside a Session nebula crypt is a request to the broker, the only
 // party that reads the 1Password service account token. Every other
 // subcommand, and nebula crypt outside a Session, runs the nebula on PATH

@@ -13,10 +13,10 @@ import (
 // An ask is a question for the agent in the named pane. A task is never
 // answered by that pane: a headless child does the work. An ask waits in
 // the recipient's inbox, one line naming it goes into the recipient's own
-// conversation, and that agent answers with c3po harness reply, which
+// conversation, and that agent answers with k2so harness reply, which
 // sends the answer back to the asking peer as a report. Root takes no ask.
 
-const replyUsage = "usage: c3po harness reply <ask-id> [--body <text>]"
+const replyUsage = "usage: k2so harness reply <ask-id> [--body <text>]"
 
 // sendAsk records the ask and puts its line into the recipient's
 // conversation. A task's Session sends no ask: nothing would be there to
@@ -32,15 +32,15 @@ func (b *Broker) sendAsk(s *Session, r sendRequest, body []byte, from, to, addre
 		return 1
 	}
 	b.prompt(to, id, askLine(id, b.address(from)), stderr)
-	fmt.Fprintf(stdout, "sent ask %d to %s; its agent answers with c3po harness reply %d, and the answer comes to this peer's inbox as a report\n", id, address, id)
+	fmt.Fprintf(stdout, "sent ask %d to %s; its agent answers with k2so harness reply %d, and the answer comes to this peer's inbox as a report\n", id, address, id)
 	return 0
 }
 
 // askLine is the one line an ask puts into the recipient's conversation.
 // It names the ask and the reply command and never holds the body, which
-// c3po harness read prints.
+// k2so harness read prints.
 func askLine(id int, from string) string {
-	return fmt.Sprintf("ask %d from %s: read it with c3po harness read %d and answer with c3po harness reply %d", id, from, id, id)
+	return fmt.Sprintf("ask %d from %s: read it with k2so harness read %d and answer with k2so harness reply %d", id, from, id, id)
 }
 
 // prompt asks tesseract to put line into the recipient's conversation once
@@ -83,7 +83,7 @@ func parseReply(args []string) (int, []byte, bool, error) {
 	return id, body, set, nil
 }
 
-// reply is c3po harness reply: the asked peer's own Session answers an ask
+// reply is k2so harness reply: the asked peer's own Session answers an ask
 // once, and the answer goes to the asking peer as a report in reply to it.
 // It needs no link back: the ask link is the operator's permission for the
 // answer too.
@@ -119,7 +119,7 @@ func (b *Broker) reply(s *Session, req brokerwire.Request, stdout, stderr io.Wri
 	case err != nil:
 		return refuse("reply", err.Error())
 	case len(asks) == 0:
-		return refuse("reply", fmt.Sprintf("message %d is not an ask to this peer; the agent answers an ask c3po harness inbox lists", id))
+		return refuse("reply", fmt.Sprintf("message %d is not an ask to this peer; the agent answers an ask k2so harness inbox lists", id))
 	case asks[0].Answered != 0:
 		return refuse("reply", fmt.Sprintf("ask %d is already answered by report %d; the agent sends anything more as a report", id, asks[0].Answered))
 	}
@@ -141,7 +141,7 @@ func (b *Broker) reply(s *Session, req brokerwire.Request, stdout, stderr io.Wri
 		fmt.Fprintf(stderr, "c3po: reply: %s\n", err)
 		return 1
 	}
-	b.notify(asker, rid, fmt.Sprintf("report %d from %s: answer to ask %d; c3po harness read %d", rid, b.address(me), id, rid), stderr)
+	b.notify(asker, rid, fmt.Sprintf("report %d from %s: answer to ask %d; k2so harness read %d", rid, b.address(me), id, rid), stderr)
 	fmt.Fprintf(stdout, "sent report %d to %s in answer to ask %d\n", rid, address, id)
 	return 0
 }

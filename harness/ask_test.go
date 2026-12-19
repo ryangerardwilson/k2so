@@ -34,7 +34,7 @@ func askWorld(t *testing.T) (*world, *Session, string, *Session, string) {
 func (w *world) sendAsk(s *Session, body string) string {
 	w.t.Helper()
 	out, errs, code := w.ask(s, body, "send", "xyz", "1", "ask")
-	if code != 0 || !strings.HasPrefix(out, "sent ask ") || !strings.Contains(out, "c3po harness reply") {
+	if code != 0 || !strings.HasPrefix(out, "sent ask ") || !strings.Contains(out, "k2so harness reply") {
 		w.t.Fatalf("send ask: %d %q %s", code, out, errs)
 	}
 	return strings.Fields(out)[2]
@@ -70,7 +70,7 @@ func TestAnAskReachesTheRecipientsConversation(t *testing.T) {
 	if len(got) != 1 || got[0] != askLine(n, "abc 3") || strings.Contains(got[0], "green") {
 		t.Fatalf("the line in the recipient's conversation %q", got)
 	}
-	if got[0] != "ask "+id+" from abc 3: read it with c3po harness read "+id+" and answer with c3po harness reply "+id {
+	if got[0] != "ask "+id+" from abc 3: read it with k2so harness read "+id+" and answer with k2so harness reply "+id {
 		t.Fatalf("the ask line %q", got[0])
 	}
 	if got := w.desk.noticesFor(x); len(got) != 0 {
@@ -86,7 +86,7 @@ func TestAnAskReachesTheRecipientsConversation(t *testing.T) {
 		t.Fatalf("inbox %q", out)
 	}
 	out, _, _ := w.ask(xyz, "", "read", id)
-	if !strings.Contains(out, body) || !strings.HasSuffix(out, "answer with c3po harness reply "+id+" --body <answer>\n") {
+	if !strings.Contains(out, body) || !strings.HasSuffix(out, "answer with k2so harness reply "+id+" --body <answer>\n") {
 		t.Fatalf("read %q", out)
 	}
 }
@@ -108,7 +108,7 @@ func TestTheAskedPeerAnswersOnce(t *testing.T) {
 		t.Fatalf("reply: %d %q %s", code, out, errs)
 	}
 	rid := strings.Fields(out)[2]
-	if got := w.desk.noticesFor(a); len(got) != 1 || got[0] != "report "+rid+" from xyz 1: answer to ask "+id+"; c3po harness read "+rid {
+	if got := w.desk.noticesFor(a); len(got) != 1 || got[0] != "report "+rid+" from xyz 1: answer to ask "+id+"; k2so harness read "+rid {
 		t.Fatalf("asker notices %q", got)
 	}
 	if got := w.desk.asksFor(a); len(got) != 0 {
@@ -360,13 +360,13 @@ func TestAChildThatDidNoWorkFails(t *testing.T) {
 		t.Fatalf("recipient notices %q", n)
 	}
 	if out, _, _ := w.ask(abc, "", "tasks", id); !strings.Contains(out, "state: failed: child "+child+" exited 3") ||
-		!strings.Contains(out, "report: c3po harness read "+rid) {
+		!strings.Contains(out, "report: k2so harness read "+rid) {
 		t.Fatalf("tasks %s: %q", id, out)
 	}
 	_ = xyz
 }
 
-// c3po harness tasks shows the sender where each task it sent is, and
+// k2so harness tasks shows the sender where each task it sent is, and
 // another peer sees none of them.
 func TestTasksShowsWhereATaskIs(t *testing.T) {
 	w := newWorld(t)

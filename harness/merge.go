@@ -58,7 +58,7 @@ func (b *Broker) merge(parent *Session, req brokerwire.Request, stdout, stderr i
 // A child whose worktree holds a bypass is not merged.
 func (b *Broker) mergeable(parent *Session, args []string) (*Session, string) {
 	if len(args) != 1 {
-		return nil, "usage: c3po harness merge <child-session>"
+		return nil, "usage: k2so harness merge <child-session>"
 	}
 	child, err := loadSession(args[0])
 	switch {

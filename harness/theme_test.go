@@ -90,7 +90,7 @@ func TestTesseractApplyThemeAppliesTheWorktreeTheme(t *testing.T) {
 		!strings.Contains(out, "wrote "+installed+"\nwrote "+current+"\n") || !themeHashRE.MatchString(out) {
 		t.Fatalf("apply theme: %d %q %q", code, out, errOut)
 	}
-	if strings.Contains(out+errOut, "operator") || strings.Contains(out+errOut, "c3po harness tesseract apply") {
+	if strings.Contains(out+errOut, "operator") || strings.Contains(out+errOut, "k2so harness tesseract apply") {
 		t.Fatalf("apply theme asked the operator: %q %q", out, errOut)
 	}
 	assertThemeOpacity(t, w, "0.1")
@@ -137,13 +137,13 @@ func TestTesseractApplyThemeFailureLeavesThePreviousTheme(t *testing.T) {
 
 // A theme apply does not reach any other desktop command: apply desktop in
 // the same Session is still only staged, stays staged across the theme
-// apply, and c3po harness tesseract apply inside the Session refuses it.
+// apply, and k2so harness tesseract apply inside the Session refuses it.
 // A theme stage left by an older c3po is refused by the operator's apply.
 func TestTesseractApplyThemeLeavesDesktopToTheOperator(t *testing.T) {
 	w, s := themeWorld(t)
 	hash := stageHash([]byte(`["apply","desktop"]`))
 	code, out, errOut := themeRequest(t, s, "apply", "desktop")
-	if code != 0 || !strings.Contains(out, "operator applies with: c3po harness tesseract apply --session "+s.ID+" --expect-hash "+hash) {
+	if code != 0 || !strings.Contains(out, "operator applies with: k2so harness tesseract apply --session "+s.ID+" --expect-hash "+hash) {
 		t.Fatalf("apply desktop: %d %q %q", code, out, errOut)
 	}
 	if code, out, errOut := themeRequest(t, s, "apply", "theme"); code != 0 {

@@ -1,5 +1,5 @@
 // Package harness is the harness runtime: the launcher that is the only way
-// an agent starts (c3po claude, c3po codex, c3po grok), the broker outside
+// an agent starts (k2so claude, k2so codex, k2so grok), the broker outside
 // the sandbox that is the only writer of a Session's worktree, Sessions and
 // their children, Leases, and the records the broker writes to c3po's
 // sqlite.
@@ -47,7 +47,7 @@ func NewBroker() (*Broker, error) {
 	}, nil
 }
 
-// Agent is the command for c3po claude, codex, or grok.
+// Agent is the command for k2so claude, codex, or grok.
 func Agent(name string) func([]string, io.Writer, io.Writer) int {
 	return func(args []string, stdout, stderr io.Writer) int {
 		b, err := NewBroker()
@@ -65,32 +65,32 @@ func Agent(name string) func([]string, io.Writer, io.Writer) int {
 	}
 }
 
-const helpText = `c3po harness
+const helpText = `k2so harness
 the launcher's broker, from inside a Session, and its setup outside
 
-  c3po harness shims <dir>
+  k2so harness shims <dir>
     write the claude, codex, and grok shims into dir; with dir first on
-    PATH the bare names run c3po claude, c3po codex, and c3po grok
-  c3po harness dispatchers [<dir>]
+    PATH the bare names run k2so claude, k2so codex, and k2so grok
+  k2so harness dispatchers [<dir>]
     write Omarchy's account dispatchers for each installed claude, codex,
     and grok into dir, ~/.local/state/omarchy/agent-accounts/bin by
     default, which leads the operator's PATH: each sets CLAUDE_CONFIG_DIR,
     CODEX_HOME, or GROK_HOME from omarchy-agent-account-home when it is
-    unset, as Omarchy's own does, and then runs c3po claude, codex, or
+    unset, as Omarchy's own does, and then runs k2so claude, codex, or
     grok, so a bare name starts the harness launcher. install.sh runs it.
     omarchy-agent-account-dispatch writes Omarchy's back, and the next
     install writes these again (outside every Session)
-  c3po harness spawn <agent> [--writable <path>]... [--lease <kind>:<name>]... [-- args...]
+  k2so harness spawn <agent> [--writable <path>]... [--lease <kind>:<name>]... [-- args...]
     ask the broker for a child Session (inside a Session)
-  c3po harness task --repo <path> [--base <rev>] [--read-only] <agent> [-- args...]
+  k2so harness task --repo <path> [--base <rev>] [--read-only] <agent> [-- args...]
     ask the broker to open a Session on another repo listed under [[task]]
     in the harness config, cut from --base or that repo's HEAD, and run
     agent there; a writable task holds that repo's writer lease (inside a
     Session)
-  c3po harness merge <child-session>
+  k2so harness merge <child-session>
     merge a closed child's branch into this Session's worktree and run the
     checks on the merged result; a failed check reverses it (inside a Session)
-  c3po harness commit [-m <message>] [--session <id>]
+  k2so harness commit [-m <message>] [--session <id>]
     stage and commit one Session's worktree, unsigned and with hooks off,
     with the message "Session <id>" or -m; a clean worktree is nothing to
     commit. The target is this Session, or with --session this Session or a
@@ -100,7 +100,7 @@ the launcher's broker, from inside a Session, and its setup outside
     branch stays c3po/<id> for the operator to merge. The Step is on the
     target, and its lever is reversible: nothing checked the content, and
     it sits on the target's branch
-  c3po harness land --session <id>
+  k2so harness land --session <id>
     fast-forward the checkout listed under [[task]] for a task this Session
     requested to that task's branch, with git merge --ff-only and hooks
     off, and print the checkout and the commit it moved to. It refuses,
@@ -114,7 +114,7 @@ the launcher's broker, from inside a Session, and its setup outside
     or not an ancestor of the task's branch. It does not rebase or force,
     and the task branch stays. The sandbox still cannot write that
     checkout's .git (inside a Session)
-  c3po harness install [--session <id>]
+  k2so harness install [--session <id>]
     install the [[task]] checkout of this Session, or of a writable task
     this Session requested, after land. The checkout must be clean and
     HEAD must be origin/main. The broker runs that checkout's
@@ -122,10 +122,10 @@ the launcher's broker, from inside a Session, and its setup outside
     systemd activation and the login theme skipped, and prints the
     installed version. The sandbox still cannot write ~/.local/bin,
     ~/.tesseract, or ~/.config/quickshell (inside a Session)
-  c3po harness apply --session <id> <diff>
+  k2so harness apply --session <id> <diff>
     apply a diff, or a c3po ast apply manifest, from the scratch of a task
     this Session requested or from this Session's own scratch: the broker
-    runs c3po ast apply on it in that task's worktree and nowhere else,
+    runs k2so ast apply on it in that task's worktree and nowhere else,
     for a task whose agent is gone. It refuses, writing nothing, a task
     this Session did not request, a read-only task, a repo whose writer
     lease a Session holds, a diff that is not a regular file in either
@@ -133,9 +133,9 @@ the launcher's broker, from inside a Session, and its setup outside
     its .git. It holds the writer lease only for the apply and does not
     commit, push, or land. The sandbox still cannot write that worktree
     (inside a Session)
-  c3po harness fetch [--session <id>] <remote> <branch>
-  c3po harness rebase [--session <id>] <upstream>
-  c3po harness push [--session <id>] <remote> <branch>
+  k2so harness fetch [--session <id>] <remote> <branch>
+  k2so harness rebase [--session <id>] <upstream>
+  k2so harness push [--session <id>] <remote> <branch>
     publish one Session's branch. The target is this Session, or with
     --session this Session or a writable task it requested, open or ended;
     outside a Session --session is required and c3po runs the same checks
@@ -146,10 +146,10 @@ the launcher's broker, from inside a Session, and its setup outside
     there is nothing to replay. push sends HEAD to refs/heads/<branch>
     without a force or the pre-push hook and refuses a non-fast-forward.
     A remote is a name from git remote, never a URL
-  c3po harness lease <port_range|database|tunnel|job> <name> [--port <port>]
-  c3po harness release <kind> <name>
+  k2so harness lease <port_range|database|tunnel|job> <name> [--port <port>]
+  k2so harness release <kind> <name>
     take or give back a Lease (inside a Session)
-  c3po harness tesseract <args...>
+  k2so harness tesseract <args...>
     what the tesseract shim in a Session runs. list desktop goes to the
     broker, which runs it outside the sandbox and only prints. set,
     register, unregister, and apply, snapshot, or restore desktop
@@ -163,14 +163,14 @@ the launcher's broker, from inside a Session, and its setup outside
     <that copy> outside the sandbox at once, with no operator apply; a
     failed apply puts the previous theme back. Any other command runs
     tesseract here
-  c3po harness tesseract apply --session <id> --expect-hash <sha256>
+  k2so harness tesseract apply --session <id> --expect-hash <sha256>
     the operator, outside every Session, runs the desktop command that
     Session staged, with the operator's environment in the home directory,
     after keeping a copy of ~/.config/hypr in the deploy directory. The
     hash is the one the stage printed: when the staged argv's sha256
     differs, nothing runs and the current hash is printed. It prints the
     command before running it; a failed run stays staged
-  c3po harness gh <args...>
+  k2so harness gh <args...>
     what the gh shim in a Session runs: the broker runs the real gh outside
     the sandbox, in this Session's worktree, with the operator's keyring,
     and composes every flag itself. The agent passes only these shapes:
@@ -203,12 +203,12 @@ the launcher's broker, from inside a Session, and its setup outside
     --body, --head, --web among them), a shell metacharacter, or a request
     from outside the worktree, scratch, and build directory is refused.
     Outside a Session this execs the real gh
-  c3po harness gh apply --session <id> --expect-hash <sha256>
+  k2so harness gh apply --session <id> --expect-hash <sha256>
     the operator, outside every Session, runs the merge that Session
     staged, with the operator's environment. The hash is the one the stage
     printed: when the staged argv's sha256 differs, nothing runs. A merge
     that re-reads as MERGED consumes the stage; a failed one stays staged
-  c3po harness nebula <args...>
+  k2so harness nebula <args...>
     what the nebula shim in a Session runs, and so what c3po pass reaches
     there. nebula crypt goes to the broker, which runs nebula crypt outside
     the sandbox with the operator's environment, where it reads the
@@ -220,7 +220,7 @@ the launcher's broker, from inside a Session, and its setup outside
     and the operator runs them outside. A read is verified, and the Step
     holds the command, never the secret. Any other nebula subcommand, and
     nebula crypt outside a Session, execs the real nebula
-  c3po harness aws <args...>
+  k2so harness aws <args...>
     what the aws shim in a Session runs. Inside a Session the broker runs
     the operator's aws outside the sandbox with the operator's environment
     and home, as their terminal would, so it reads the operator's ~/.aws
@@ -228,7 +228,7 @@ the launcher's broker, from inside a Session, and its setup outside
     from the Session. The broker does not judge the command: every
     subcommand, flag, and path runs, and the Step is reversible. Outside a
     Session this execs the real aws
-  c3po harness docker|podman|supabase <args...>
+  k2so harness docker|podman|supabase <args...>
     what the docker, podman, and supabase shims in a Session run. Inside a
     Session the broker runs the operator's program outside the sandbox
     with the operator's environment, home, and groups, so the daemon
@@ -238,23 +238,23 @@ the launcher's broker, from inside a Session, and its setup outside
     the Step is reversible. The docker socket stays hidden from the
     Session and is not proxied. A missing program is exit 127. Outside a
     Session this execs the real program
-  c3po harness launcher
+  k2so harness launcher
     ask the broker to stage this Session's worktree file
     .config/hypr/launch-chromium-devtools.sh, or [launcher] path in the
     harness config, for the same path under the home: the bytes, a diff,
     and a backup of the live file go in the Session's deploy directory, the
     live file is unchanged, and the staged bytes' sha256 is printed (inside
     a Session)
-  c3po harness launcher apply --session <id> --expect-hash <sha256>
+  k2so harness launcher apply --session <id> --expect-hash <sha256>
     the operator, outside every Session, writes the bytes that Session
     staged onto the live launcher script, mode 0755, after keeping a backup,
     and prints the live path. The hash is the one the stage printed: when
     the staged bytes' sha256 differs, nothing is written and the current
     hash is printed
-  c3po harness peer open [--root] | peer close <id> | peer list | peer status [--json]
+  k2so harness peer open [--root] | peer close <id> | peer list | peer status [--json]
     tesseract opens a peer for each pane of a managed session and stamps
     its id on the pane; root for a pane of the root session. The operator
-    or tesseract runs these outside every Session. c3po claude, codex, and
+    or tesseract runs these outside every Session. k2so claude, codex, and
     grok ask tesseract resolve session $TMUX_PANE where they run, and
     tesseract resolve pane $TMUX_PANE which peer they run as, and
     record it on the Session, and a Session with none asks again on send,
@@ -264,15 +264,15 @@ the launcher's broker, from inside a Session, and its setup outside
     broker reads a Session's peer from the store every time. peer status
     prints each open peer's Session, unread messages, and running task
     children, for tesseract's peer view
-  c3po harness stale [--json]
+  k2so harness stale [--json]
     list the open Sessions that started with another harness than this
     c3po, with their peers; each Session records the version that opened
     it and keeps that harness until the operator restarts it
-  c3po harness link grant <from-peer> <to-peer> report|task|ask | link revoke <id> | link list
+  k2so harness link grant <from-peer> <to-peer> report|task|ask | link revoke <id> | link list
     the operator, outside every Session, lets one peer message another; a
     link allows one kind, stands until revoked, and never has a root peer
     on either end
-  c3po harness send <session> <position> report|task|ask [--reply-to <id>] [--body <text>]
+  k2so harness send <session> <position> report|task|ask [--reply-to <id>] [--body <text>]
     ask the broker to message the peer at that address, along a link the
     operator granted for that kind; the body is stdin without --body, at
     most 32768 bytes. A report waits in the recipient's inbox and its pane
@@ -281,7 +281,7 @@ the launcher's broker, from inside a Session, and its setup outside
     that runs the recipient's agent headless on the task (task_args under
     [agents.<name>]); the recipient's conversation is untouched, and when
     the child closes the sender gets a reply report with the checks and a
-    summary while the recipient merges the child with c3po harness merge.
+    summary while the recipient merges the child with k2so harness merge.
     A child that did no work, or never started, sends a report that says
     the task failed. An ask is how an agent gets that pane's own answer:
     it waits in the recipient's inbox and one line naming it and c3po
@@ -295,37 +295,37 @@ the launcher's broker, from inside a Session, and its setup outside
     peer asks tesseract which peer owns its pane again before it sends or
     reads its inbox, so a session the operator manages after the agent
     started sends without a restart (inside a Session)
-  c3po harness inbox | read <message-id> | watch <message-id>
+  k2so harness inbox | read <message-id> | watch <message-id>
     list the messages to this Session's peer, or print one and mark it
     read (inside the peer's own Session)
-  c3po harness reply <ask-id> [--body <text>]
+  k2so harness reply <ask-id> [--body <text>]
     answer an ask to this peer once; the body is stdin without --body, and
     the answer goes to the asking peer as a report in reply to the ask. It
     needs no link back (inside the asked peer's own Session)
-  c3po harness tasks [<task-id>]
+  k2so harness tasks [<task-id>]
     list each task this peer sent with where it is now: waiting for its
     runner, running, finished with its exit status, or failed and why. With
     an id, print that task's child, its report, and the runner's output so
     far (inside a Session)
-  c3po harness whoami
+  k2so harness whoami
     print who this agent is: the Session id, its peer id and live address
     ("session <id>, peer <peer> at r2d2 1"), or why it has no peer and who
     fixes that. The launcher prints the same line when the Session starts
     (inside a Session)
-  c3po harness links
+  k2so harness links
     list each address this peer holds a link to and what the links there
     allow, report, task, ask, or several, one per line ("r2d2 1<TAB>report,
     task, ask"). Only what a send from here would get through now: no ids,
     no recipient without an open Session, and no task or ask link in a
     task's Session (inside a Session)
-  c3po fork <session> <position>
+  k2so fork <session> <position>
     the operator, from a shell pane outside every Session, starts in this
     pane the agent of that peer's open Session, going on with its
     conversation under a new id in a new Session and worktree; tesseract
     fork runs it (c3po help -f fork)
-  c3po harness gaps
+  k2so harness gaps
     print what this kernel's Landlock cannot enforce. When it names
-    anything, c3po claude, codex, and grok refuse to start unless the
+    anything, k2so claude, codex, and grok refuse to start unless the
     operator passes --allow-kernel-gaps
 
 each executed Step names its lever: verified when the broker checked the
@@ -340,7 +340,7 @@ the apply line it printed to the operator's clipboard with wl-copy and the
 operator's WAYLAND_DISPLAY; a failed copy does not fail the stage
 `
 
-// Run is c3po harness.
+// Run is k2so harness.
 func Run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
 		fmt.Fprint(stdout, helpText)
@@ -394,7 +394,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "launcher":
 		return launcherCommand(args[1:], stdout, stderr)
 	}
-	fmt.Fprintf(stderr, "c3po harness: unknown command %q\n", args[0])
+	fmt.Fprintf(stderr, "k2so harness: unknown command %q\n", args[0])
 	fmt.Fprint(stderr, helpText)
 	return 2
 }
@@ -409,7 +409,7 @@ func toBroker(op string, args []string, stdout, stderr io.Writer) int {
 func toBrokerWith(op string, args []string, stdin []byte, stdout, stderr io.Writer) int {
 	sock := brokerwire.PeerSocket()
 	if sock == "" {
-		fmt.Fprintf(stderr, "c3po harness %s: not inside a harness Session; it must be run inside one\n", op)
+		fmt.Fprintf(stderr, "k2so harness %s: not inside a harness Session; it must be run inside one\n", op)
 		return 1
 	}
 	dir, _ := os.Getwd()

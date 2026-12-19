@@ -188,7 +188,7 @@ var stageHashRE = regexp.MustCompile(`^[0-9a-f]{64}$`)
 func parseApply(command string, args []string) (string, string, error) {
 	if len(args) != 5 || args[0] != "apply" || args[1] != "--session" || args[2] == "" || strings.HasPrefix(args[2], "-") ||
 		args[3] != "--expect-hash" {
-		return "", "", fmt.Errorf("usage: c3po harness %s apply --session <id> --expect-hash <sha256>", command)
+		return "", "", fmt.Errorf("usage: k2so harness %s apply --session <id> --expect-hash <sha256>", command)
 	}
 	if !stageHashRE.MatchString(args[4]) {
 		return "", "", fmt.Errorf("--expect-hash %q is not 64 lowercase hex digits", args[4])
@@ -200,7 +200,7 @@ func parseApply(command string, args []string) (string, string, error) {
 // refuses inside one, where the agent would be approving its own stage.
 func operatorApply(command string, args []string, stderr io.Writer, apply func(b *Broker, id, hash string) int) int {
 	if brokerwire.Socket() != "" {
-		fmt.Fprintf(stderr, "c3po harness %s apply: the operator applies a stage outside every Session\n", command)
+		fmt.Fprintf(stderr, "k2so harness %s apply: the operator applies a stage outside every Session\n", command)
 		return 1
 	}
 	id, hash, err := parseApply(command, args)

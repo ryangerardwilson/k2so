@@ -117,13 +117,13 @@ func isDispatcher(path string) bool {
 
 // WriteDispatchers writes the account dispatcher for each agent whose real
 // program is on path into dir. A dispatcher selects the account as
-// Omarchy's does and then runs c3po <agent> with its arguments, so the bare
+// Omarchy's does and then runs k2so <agent> with its arguments, so the bare
 // name reaches the launcher as the selected account. An agent that is not
 // installed gets none, as Omarchy leaves none. It returns the agents
 // written.
 func WriteDispatchers(dir, c3po, path string) ([]string, error) {
 	if !filepath.IsAbs(c3po) {
-		return nil, fmt.Errorf("the dispatchers need an absolute c3po path, not %q", c3po)
+		return nil, fmt.Errorf("the dispatchers need an absolute k2so path, not %q", c3po)
 	}
 	var wrote []string
 	for _, name := range shimNames {
@@ -143,7 +143,7 @@ func WriteDispatchers(dir, c3po, path string) ([]string, error) {
 func dispatcherScript(agent, c3po string) string {
 	v, pin := accountVars[agent], accountPin(agent)
 	return fmt.Sprintf(`#!/bin/bash
-%s: %s selects its Omarchy account, then runs c3po %s
+%s: %s selects its Omarchy account, then runs k2so %s
 if [[ -z ${%s:-} ]] && command -v omarchy-agent-account-home >/dev/null 2>&1; then
   account_home=$(omarchy-agent-account-home %s)
   export %s="$account_home"
@@ -155,11 +155,11 @@ exec %s %s "$@"
 `, shimMarker, agent, agent, v, agent, pin, v, shellQuote(c3po), agent)
 }
 
-// dispatchersCommand is c3po harness dispatchers [<dir>], which install.sh
+// dispatchersCommand is k2so harness dispatchers [<dir>], which install.sh
 // runs. The default dir is Omarchy's.
 func dispatchersCommand(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 1 {
-		fmt.Fprintln(stderr, "usage: c3po harness dispatchers [<dir>]")
+		fmt.Fprintln(stderr, "usage: k2so harness dispatchers [<dir>]")
 		return 2
 	}
 	if !outsideSessions("dispatchers", stderr) {
@@ -176,13 +176,13 @@ func dispatchersCommand(args []string, stdout, stderr io.Writer) int {
 		wrote, err = WriteDispatchers(dir, self, os.Getenv("PATH"))
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po harness dispatchers:", err)
+		fmt.Fprintln(stderr, "k2so harness dispatchers:", err)
 		return 1
 	}
 	if len(wrote) == 0 {
 		fmt.Fprintf(stdout, "no claude, codex, or grok is installed; wrote no dispatcher to %s\n", dir)
 		return 0
 	}
-	fmt.Fprintf(stdout, "wrote the %s dispatchers to %s; each selects its account and runs c3po\n", strings.Join(wrote, ", "), dir)
+	fmt.Fprintf(stdout, "wrote the %s dispatchers to %s; each selects its account and runs k2so\n", strings.Join(wrote, ", "), dir)
 	return 0
 }

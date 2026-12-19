@@ -19,10 +19,10 @@ import (
 // operator granted. A report waits in the recipient's inbox; the
 // recipient's pane gets one line, never the body. An ask waits there too,
 // and one line naming it goes into the recipient's own conversation, so
-// that agent answers it with c3po harness reply.
+// that agent answers it with k2so harness reply.
 
 const (
-	sendUsage = "usage: c3po harness send <session> <position> report|task|ask [--reply-to <id>] [--body <text>]"
+	sendUsage = "usage: k2so harness send <session> <position> report|task|ask [--reply-to <id>] [--body <text>]"
 	// maxBody is the longest message body, in bytes.
 	maxBody = 32768
 )
@@ -69,7 +69,7 @@ func parseSend(args []string) (sendRequest, error) {
 	return r, nil
 }
 
-// bodyCommand is c3po harness send or reply inside a Session. Without
+// bodyCommand is k2so harness send or reply inside a Session. Without
 // --body the body is stdin, read here, inside the sandbox, and sent to the
 // broker.
 func bodyCommand(op string, args []string, stdout, stderr io.Writer) int {
@@ -146,7 +146,7 @@ func (b *Broker) send(s *Session, req brokerwire.Request, stdout, stderr io.Writ
 		fmt.Fprintf(stderr, "c3po: send: %s\n", err)
 		return 1
 	}
-	b.notify(to, id, fmt.Sprintf("report %d from %s: c3po harness read %d", id, b.address(from), id), stderr)
+	b.notify(to, id, fmt.Sprintf("report %d from %s: k2so harness read %d", id, b.address(from), id), stderr)
 	fmt.Fprintf(stdout, "sent report %d to %s\n", id, address)
 	return 0
 }
@@ -173,7 +173,7 @@ func (b *Broker) addressRefusal(session string, position int, err error) string 
 	case n == 0:
 		return fmt.Sprintf("session %s is not managed; the operator runs tesseract manage session %s", session, session)
 	case position > n:
-		return fmt.Sprintf("session %s has %d panes, so there is no %s %d; the agent sends to an address c3po harness links lists", session, n, session, position)
+		return fmt.Sprintf("session %s has %d panes, so there is no %s %d; the agent sends to an address k2so harness links lists", session, n, session, position)
 	}
 	return fmt.Sprintf("%s %d does not resolve: %s; the operator runs tesseract enforce row %s", session, position, err, session)
 }
@@ -182,7 +182,7 @@ func (b *Broker) addressRefusal(session string, position int, err error) string 
 // the operator's command that grants one.
 func (b *Broker) linkRefusal(from, to, address, kind string) string {
 	sender := b.address(from)
-	grant := fmt.Sprintf("c3po harness link grant %s %s %s", from, to, kind)
+	grant := fmt.Sprintf("k2so harness link grant %s %s %s", from, to, kind)
 	if !strings.HasPrefix(sender, "peer ") {
 		grant = fmt.Sprintf("tesseract grant link %s %s %s", sender, address, kind)
 	}
@@ -205,15 +205,15 @@ func recipientRefusal(peer, address, kind string) string {
 	case err != nil:
 		return err.Error()
 	case len(rows) == 0:
-		return fmt.Sprintf("%s is peer %s, which c3po has no record of; the operator checks c3po harness peer list", address, peer)
+		return fmt.Sprintf("%s is peer %s, which c3po has no record of; the operator checks k2so harness peer list", address, peer)
 	case rows[0].Kind != "harnessed" && kind == "ask":
 		return fmt.Sprintf("%s is a root peer, and no ask goes to root: root takes no question", address)
 	case rows[0].Kind != "harnessed":
 		return fmt.Sprintf("%s is a root peer, and no message goes to root", address)
 	case rows[0].Closed != 0:
-		return fmt.Sprintf("%s is peer %s, which is closed; the operator checks c3po harness peer list", address, peer)
+		return fmt.Sprintf("%s is peer %s, which is closed; the operator checks k2so harness peer list", address, peer)
 	case rows[0].Open == 0:
-		return fmt.Sprintf("%s runs no harness Session, so a message to it is refused, not queued; the operator starts c3po claude, codex, or grok there", address)
+		return fmt.Sprintf("%s runs no harness Session, so a message to it is refused, not queued; the operator starts k2so claude, codex, or grok there", address)
 	}
 	return ""
 }
@@ -229,7 +229,7 @@ func replyRefusal(replyTo int, peer string) string {
 		return err.Error()
 	}
 	if n == 0 {
-		return fmt.Sprintf("message %d was not sent to this peer; the agent replies to a message c3po harness inbox lists", replyTo)
+		return fmt.Sprintf("message %d was not sent to this peer; the agent replies to a message k2so harness inbox lists", replyTo)
 	}
 	return ""
 }
@@ -379,7 +379,7 @@ func (b *Broker) watch(s *Session, req brokerwire.Request, stdout, stderr io.Wri
 		id, _ = strconv.Atoi(req.Args[0])
 	}
 	if id < 1 {
-		fmt.Fprintln(stderr, "usage: c3po harness watch <message-id>")
+		fmt.Fprintln(stderr, "usage: k2so harness watch <message-id>")
 		return 2
 	}
 	n, err := countWhere("harness_message", "id = "+itoa(id)+" AND from_session_id = "+q(s.ID))
@@ -426,7 +426,7 @@ func (b *Broker) read(s *Session, req brokerwire.Request, stdout, stderr io.Writ
 		id, _ = strconv.Atoi(req.Args[0])
 	}
 	if id < 1 {
-		fmt.Fprintln(stderr, "usage: c3po harness read <message-id>")
+		fmt.Fprintln(stderr, "usage: k2so harness read <message-id>")
 		return 2
 	}
 	rows, err := inboxRows(peer, " AND m.id = "+itoa(id))
@@ -444,7 +444,7 @@ func (b *Broker) read(s *Session, req brokerwire.Request, stdout, stderr io.Writ
 	}
 	fmt.Fprintf(stdout, "\n%s\n", strings.TrimRight(r.Body, "\n"))
 	if r.Kind == "ask" {
-		fmt.Fprintf(stdout, "\nanswer with c3po harness reply %d --body <answer>\n", r.ID)
+		fmt.Fprintf(stdout, "\nanswer with k2so harness reply %d --body <answer>\n", r.ID)
 	}
 	if err := sqlxdb.Exec(fmt.Sprintf("UPDATE harness_receipt SET read_at = %d WHERE message_id = %d AND read_at IS NULL", now(), id)); err != nil {
 		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)

@@ -12,7 +12,7 @@ cd k2so
 bash install.sh from .
 ```
 
-The harness config is `~/.config/k2so/config.toml`. Every field is optional. When that file is absent, k2so reads `~/.config/c3po/harness/config.toml` if it exists.
+The harness config is `~/.config/k2so/config.toml`. Every field is optional. When that file is absent, k2so reads `~/.config/c3po/harness/config.toml` if it exists. `install.sh` writes Omarchy's account dispatchers so bare `claude`, `codex`, and `grok` run k2so.
 
 ## Usage
 

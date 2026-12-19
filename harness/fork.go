@@ -23,15 +23,15 @@ import (
 // on with a conversation under a new id, leaving the original as it was.
 const forkSessionFlag = "--fork-session"
 
-const forkUsage = "usage: c3po fork <session> <position>"
+const forkUsage = "usage: k2so fork <session> <position>"
 
-// ForkHelp is the help for c3po fork.
-const ForkHelp = `c3po fork <session> <position>
+// ForkHelp is the help for k2so fork.
+const ForkHelp = `k2so fork <session> <position>
 fork a peer's agent into this pane
 
   The address is the one tesseract resolve peer takes; root is not a fork
   target. c3po reads the agent and Session of that peer's open Session, as
-  c3po harness peer status prints them, finds its conversation in the
+  k2so harness peer status prints them, finds its conversation in the
   agent's own index, and starts the same agent here, in this process, as
   a normal harness start from the source repo: claude and grok with
   --resume <id> --fork-session, codex with fork <id>. The fork gets a new
@@ -41,14 +41,14 @@ fork a peer's agent into this pane
   or grok Session. tesseract fork <session> <position> runs this.
 `
 
-// Fork is c3po fork <session> <position>.
+// Fork is k2so fork <session> <position>.
 func Fork(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && (args[0] == "help" || args[0] == "-h" || args[0] == "--help") {
 		fmt.Fprint(stdout, ForkHelp)
 		return 0
 	}
 	if os.Getenv(brokerwire.SessionEnv) != "" {
-		fmt.Fprintln(stderr, "c3po fork: this shell is inside a harness Session; the operator runs c3po fork from a shell pane")
+		fmt.Fprintln(stderr, "k2so fork: this shell is inside a harness Session; the operator runs k2so fork from a shell pane")
 		return 1
 	}
 	b, err := NewBroker()
@@ -67,16 +67,16 @@ func Fork(args []string, stdout, stderr io.Writer) int {
 func (l Launcher) Fork(args []string) int {
 	name, position, why := forkAddress(args)
 	if why != "" {
-		fmt.Fprintln(l.Stderr, "c3po fork:", why)
+		fmt.Fprintln(l.Stderr, "k2so fork:", why)
 		return 2
 	}
 	if tmuxPane() == "" {
-		fmt.Fprintln(l.Stderr, "c3po fork: this is not a tmux pane; run it in the pane the fork should open in")
+		fmt.Fprintln(l.Stderr, "k2so fork: this is not a tmux pane; run it in the pane the fork should open in")
 		return 1
 	}
 	src, err := l.Broker.forkSource(name, position)
 	if err != nil {
-		fmt.Fprintln(l.Stderr, "c3po fork:", err)
+		fmt.Fprintln(l.Stderr, "k2so fork:", err)
 		return 1
 	}
 	l.Dir = src.repo
@@ -117,7 +117,7 @@ func (l Launcher) prepareIn(dir string) error {
 }
 
 // forkSource resolves the address with tesseract resolve peer, reads that
-// peer's agent and Session from the rows c3po harness peer status prints,
+// peer's agent and Session from the rows k2so harness peer status prints,
 // and finds the conversation to fork in the agent's own index for the
 // source worktree. A peer with no open Session, a Session whose broker
 // does not answer, an agent that is not claude, codex, or grok, and a

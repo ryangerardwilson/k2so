@@ -11,9 +11,9 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/sqlxdb"
 )
 
-const linkUsage = "usage: c3po harness link grant <from-peer> <to-peer> report|task|ask | link revoke <id> | link list"
+const linkUsage = "usage: k2so harness link grant <from-peer> <to-peer> report|task|ask | link revoke <id> | link list"
 
-// linkCommand is c3po harness link: the operator's grants. Only the
+// linkCommand is k2so harness link: the operator's grants. Only the
 // operator, outside every Session, writes a link.
 func linkCommand(args []string, stdout, stderr io.Writer) int {
 	if !outsideSessions("link", stderr) {
@@ -104,7 +104,7 @@ func standingLink(from, to, allows string) (int, bool, error) {
 	return rows[0].ID, true, nil
 }
 
-// links is c3po harness links inside a Session: each live address this
+// links is k2so harness links inside a Session: each live address this
 // Session's peer holds a standing link to, and whether it allows reports,
 // tasks, asks, or several. It lists only what a send from here would get
 // through now, so it shows nothing sending could not: no peer or link id,
@@ -112,7 +112,7 @@ func standingLink(from, to, allows string) (int, bool, error) {
 // or ask link in a task's Session.
 func (b *Broker) links(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	if len(req.Args) != 0 {
-		fmt.Fprintln(stderr, "usage: c3po harness links")
+		fmt.Fprintln(stderr, "usage: k2so harness links")
 		return 2
 	}
 	why := b.bind(s, stderr)

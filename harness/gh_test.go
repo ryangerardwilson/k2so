@@ -459,7 +459,7 @@ func TestGHMergeStagesWhenChecksAreNotGreen(t *testing.T) {
 	argv := []string{"pr", "merge", "4", "--repo", "Owner/Mono", "--merge", "--match-head-commit", ghHead}
 	body, _ := json.Marshal(argv)
 	hash := stageHash(body)
-	apply := "c3po harness gh apply --session " + s.ID + " --expect-hash " + hash
+	apply := "k2so harness gh apply --session " + s.ID + " --expect-hash " + hash
 	if code != 0 || stdout != "staged gh "+strings.Join(argv, " ")+", sha256 "+hash+"; operator applies with: "+apply+"\n" {
 		t.Fatalf("stage: %d %q %q", code, stdout, stderr)
 	}

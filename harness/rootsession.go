@@ -25,16 +25,16 @@ var rootPeerOps = map[string]bool{"whoami": true, "inbox": true, "read": true, "
 
 // rootSessionPrompt is what a root-session agent is told at start.
 const rootSessionPrompt = "You are the operator's own agent in the root session: the operator started you in a root pane. " +
-	"You run outside the c3po harness sandbox with the operator's privileges: the filesystem, the network, the clipboard, " +
+	"You run outside the k2so harness sandbox with the operator's privileges: the filesystem, the network, the clipboard, " +
 	"credentials, and Wayland. You write files and run git and gh yourself; no broker stands between you and them, and the " +
-	"harness guarantees nothing about what you do. The harness records this Session and its peer: `c3po harness whoami` " +
-	"prints who you are, and `c3po harness inbox` reads your inbox. A claude, codex, or grok you start here is root too: unconfined and recorded. " + rootFacts
+	"harness guarantees nothing about what you do. The harness records this Session and its peer: `k2so harness whoami` " +
+	"prints who you are, and `k2so harness inbox` reads your inbox. A claude, codex, or grok you start here is root too: unconfined and recorded. " + rootFacts
 
 // rootFacts is what every root agent is told about root.
 const rootFacts = "Root is the operator's own agent: it runs in a pane of the permanent root session, outside the harness sandbox, " +
 	"and only the operator starts it, by typing claude, codex, or grok in a root pane. " +
 	"Other root peers may be running in the other panes of the root session. " +
-	"Nothing reaches you with c3po harness send: no link has a root peer on either end."
+	"Nothing reaches you with k2so harness send: no link has a root peer on either end."
 
 // launchRoot runs agent in the root pane pane: it gives the pane its root
 // peer when it has none, opens a root Session for it, or a child of the
@@ -89,7 +89,7 @@ func (b *Broker) rootPeer(pane string) (string, error) {
 		return "", err
 	}
 	if n == 0 {
-		return "", fmt.Errorf("pane %s is peer %s, which c3po has no open root record of; the operator checks c3po harness peer list", pane, peer)
+		return "", fmt.Errorf("pane %s is peer %s, which c3po has no open root record of; the operator checks k2so harness peer list", pane, peer)
 	}
 	return peer, nil
 }

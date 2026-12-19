@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// grokResume is what c3po grok --resume / -r / --continue / -c asks for.
+// grokResume is what k2so grok --resume / -r / --continue / -c asks for.
 // Rank 1 is the newest session. ID and Title are empty when Rank is set
 // or the flag named no session.
 type grokResume struct {

@@ -118,7 +118,7 @@ type Config struct {
 	// Tasks are the repos a Session may ask the broker to open a Session
 	// on, and the agents it may run there.
 	Tasks []taskConfig `toml:"task"`
-	// Launcher is the one live file c3po harness launcher stages.
+	// Launcher is the one live file k2so harness launcher stages.
 	Launcher launcherConfig `toml:"launcher"`
 	// Tesseract splits the tesseract desktop commands a Session may ask
 	// for into those the broker runs at once and those it stages.

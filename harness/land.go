@@ -9,9 +9,9 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/brokerwire"
 )
 
-const landUsage = "usage: c3po harness land --session <id>"
+const landUsage = "usage: k2so harness land --session <id>"
 
-// parseLand reads c3po harness land --session <id>. It takes no path, repo,
+// parseLand reads k2so harness land --session <id>. It takes no path, repo,
 // or branch: the checkout is the one listed under [[task]] for the task's
 // repo, and the branch is the task's.
 func parseLand(args []string) (string, error) {
@@ -21,7 +21,7 @@ func parseLand(args []string) (string, error) {
 	return args[1], nil
 }
 
-// land is c3po harness land from inside s: it fast-forwards the task
+// land is k2so harness land from inside s: it fast-forwards the task
 // repo's checkout, the path listed under [[task]], to the branch of a task
 // s requested. When the checkout cannot fast-forward and the task was cut
 // from a branch with --base, it fast-forwards that branch instead, and the
@@ -44,7 +44,7 @@ func (b *Broker) land(s *Session, req brokerwire.Request, stdout, stderr io.Writ
 	}
 	t, why := publishTargetFor(s, id)
 	if why == "" && t.RequestedBy != s.ID {
-		why = fmt.Sprintf("session %s did not request session %s with c3po harness task; only a task's requester lands it", s.ID, id)
+		why = fmt.Sprintf("session %s did not request session %s with k2so harness task; only a task's requester lands it", s.ID, id)
 	}
 	checkout := ""
 	if why == "" {
@@ -166,7 +166,7 @@ func baseFastForward(checkout, base, branch, to string) (landing, string) {
 			base, from, branch, to)
 	}
 	if from != to {
-		if _, err := git(checkout, identity(checkout, "update-ref", "-m", "c3po harness land: fast-forward to "+branch, ref, to, from)...); err != nil {
+		if _, err := git(checkout, identity(checkout, "update-ref", "-m", "k2so harness land: fast-forward to "+branch, ref, to, from)...); err != nil {
 			return landing{}, err.Error()
 		}
 	}

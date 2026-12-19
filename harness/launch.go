@@ -17,7 +17,7 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/brokerwire"
 )
 
-// Launcher starts one agent: c3po claude, c3po codex, or c3po grok.
+// Launcher starts one agent: k2so claude, k2so codex, or k2so grok.
 type Launcher struct {
 	Broker *Broker
 	// Dir is where the operator ran the command.
@@ -192,7 +192,7 @@ func (b *Broker) runAgent(s *Session, dir string, args []string, stdin io.Reader
 }
 
 // headlessTools are what a headless Claude may run with nobody to approve
-// a prompt: Bash, so c3po ast, c3po harness, and aws reach the broker, and
+// a prompt: Bash, so c3po ast, k2so harness, and aws reach the broker, and
 // the read tools. The sandbox and the broker decide what each may do.
 var headlessTools = []string{"Bash", "Read", "Glob", "Grep"}
 
@@ -411,12 +411,12 @@ func (l Launcher) execAgent(agent string, args []string) int {
 	return exitCode(cmd.Run())
 }
 
-// LauncherHelp is the help for c3po claude, codex, and grok.
-const LauncherHelp = `c3po claude|codex|grok [args...]
+// LauncherHelp is the help for k2so claude, codex, and grok.
+const LauncherHelp = `k2so claude|codex|grok [args...]
 start an agent inside the harness
 
   This is what the bare names claude, codex, and grok run: the account
-  dispatchers c3po harness dispatchers writes select the Omarchy account
+  dispatchers k2so harness dispatchers writes select the Omarchy account
   and run it, and it selects the account itself (omarchy-agent-account-home)
   when CLAUDE_CONFIG_DIR, CODEX_HOME, or GROK_HOME is unset, before it looks
   for the agent's program. It asks tesseract, which reads tmux, which
@@ -440,7 +440,7 @@ start an agent inside the harness
   whatever defaultMode the operator's settings give. When the arguments
   include -p or --print it adds --permission-mode dontAsk instead, so a
   tool that is not allowed fails closed, and allows Bash, Read, Glob, and
-  Grep with --allowedTools, so c3po ast, c3po harness, and aws run with
+  Grep with --allowedTools, so c3po ast, k2so harness, and aws run with
   nobody to approve them. Each confined launch opens a Session with
   its own git worktree, scratch directory, and build directory, and starts
   the broker, the only writer of that worktree. The agent runs under
@@ -448,32 +448,32 @@ start an agent inside the harness
   hidden, and c3po ast patch, create, append, delete, move, and apply go
   through the broker. tesseract list desktop runs in the broker, and so
   does apply theme, with the worktree's theme/; set, register, unregister,
-  and apply, snapshot, and restore desktop are staged for the operator's c3po harness tesseract apply --session <id>
+  and apply, snapshot, and restore desktop are staged for the operator's k2so harness tesseract apply --session <id>
   --expect-hash <sha256>, the hash the stage printed. gh run list, run
   view, and pr list, view, checks, diff, and status run in the broker with
   the operator's keyring, run list also on a [[task]] repo with -R, and so does pr create from the Session's own
-  branch; other gh is refused. c3po harness launcher stages the worktree's
-  .config/hypr/launch-chromium-devtools.sh for the operator's c3po harness
+  branch; other gh is refused. k2so harness launcher stages the worktree's
+  .config/hypr/launch-chromium-devtools.sh for the operator's k2so harness
   launcher apply --session <id> --expect-hash <sha256>. Before Grok starts,
   the launcher records that worktree in ~/.grok/trusted_folders.toml.
-  c3po grok --resume, -r, --continue, and -c reopen that Grok session's worktree.
+  k2so grok --resume, -r, --continue, and -c reopen that Grok session's worktree.
   Credentials come from
   nebula crypt load <vault> ([agents.<name>] vault in the harness config).
   Inside, c3po pass and nebula crypt reads go to the broker, which runs
   nebula crypt outside the sandbox; the service account token stays hidden,
   and create, edit, delete, and template are refused.
   On exit the broker reports each file changed outside it as a bypass.
-  The launcher prints the Session's identity line, the one c3po harness
+  The launcher prints the Session's identity line, the one k2so harness
   whoami prints, and gives the agent the harness prompt: its own messaging
-  tool reaches only its subagents, peers are reached with c3po harness
+  tool reaches only its subagents, peers are reached with k2so harness
   send, and root cannot be messaged ([agents.<name>] prompt_args in the harness config).
   Inside a Session, the same command asks the broker for a child Session,
   whichever agent the Session runs. --help, -h, help, --version, and
   version alone, and grok export, open none: the broker runs the agent's
   program with only the Session's scratch writable and returns its output,
-  and grok export writes only into the scratch. c3po grok --resume with
+  and grok export writes only into the scratch. k2so grok --resume with
   --fork-session opens a new worktree.
-  When c3po harness gaps names anything this kernel's Landlock cannot
+  When k2so harness gaps names anything this kernel's Landlock cannot
   enforce, the launch is refused unless the operator passes
   --allow-kernel-gaps, which the agent never sees.
 `

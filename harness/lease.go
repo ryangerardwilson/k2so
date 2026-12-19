@@ -24,7 +24,7 @@ type heldLease struct {
 	Name    string `json:"name"`
 }
 
-// lease grants the Session a Lease: c3po harness lease <kind> <name> [--port
+// lease grants the Session a Lease: k2so harness lease <kind> <name> [--port
 // <port>]. A name held under an unreleased Lease of the same kind is refused
 // before nebula is called. A database name is created with nebula sql and a
 // tunnel name published with nebula tunnel; if that fails the Lease is
@@ -64,7 +64,7 @@ func parseLease(args []string) (kind, name, port string, err error) {
 		args = args[:2]
 	}
 	if len(args) != 2 {
-		return "", "", "", fmt.Errorf("usage: c3po harness lease <port_range|database|tunnel|job> <name> [--port <port>]")
+		return "", "", "", fmt.Errorf("usage: k2so harness lease <port_range|database|tunnel|job> <name> [--port <port>]")
 	}
 	kind, name = args[0], args[1]
 	if !leaseKinds[kind] {
@@ -105,10 +105,10 @@ func (b *Broker) serveName(kind, name, port string) error {
 	return nil
 }
 
-// release ends the Session's Lease: c3po harness release <kind> <name>.
+// release ends the Session's Lease: k2so harness release <kind> <name>.
 func (b *Broker) release(s *Session, args []string, stdout, stderr io.Writer) int {
 	if len(args) != 2 {
-		fmt.Fprintln(stderr, "c3po: usage: c3po harness release <kind> <name>")
+		fmt.Fprintln(stderr, "c3po: usage: k2so harness release <kind> <name>")
 		return 2
 	}
 	held, err := countWhere("harness_lease", "released_at IS NULL AND session_id = "+q(s.ID)+" AND kind = "+q(args[0])+" AND name = "+q(args[1]))

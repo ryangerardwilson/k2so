@@ -22,7 +22,7 @@ func launcherWorld(t *testing.T) (*world, *Session, string) {
 	return w, s, filepath.Join(w.home, launcherScript)
 }
 
-// The agent types c3po harness launcher. The broker stages the worktree's
+// The agent types k2so harness launcher. The broker stages the worktree's
 // script, a diff, and a backup of the live one in the Session's deploy
 // directory, which the sandbox cannot write, and leaves the live script
 // alone. The operator's launcher apply --session <id> then writes the
@@ -37,7 +37,7 @@ func TestLauncherGoesThroughTheBroker(t *testing.T) {
 	dir := deployDir(s.Worktree)
 	pending := filepath.Join(dir, launcherPending)
 	hash := stageHash([]byte(launcherBody))
-	if code != 0 || out != "staged "+pending+", sha256 "+hash+"; operator applies with: c3po harness launcher apply --session "+s.ID+" --expect-hash "+hash+"\n" {
+	if code != 0 || out != "staged "+pending+", sha256 "+hash+"; operator applies with: k2so harness launcher apply --session "+s.ID+" --expect-hash "+hash+"\n" {
 		t.Fatalf("launcher: %d %q", code, out)
 	}
 	if got := readFile(t, live); got != "#!/bin/sh\nold\n" {

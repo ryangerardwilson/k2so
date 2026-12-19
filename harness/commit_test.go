@@ -10,7 +10,7 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/brokerwire"
 )
 
-// Inside a Session, c3po harness commit -m ship commits the worktree on the
+// Inside a Session, k2so harness commit -m ship commits the worktree on the
 // Session's branch through the broker, which a git commit in the sandbox
 // cannot. The repo's own branch does not move.
 func TestACommitLandsOnTheSessionsBranch(t *testing.T) {
@@ -186,7 +186,7 @@ func TestATaskSessionCommitsItsOwnBranch(t *testing.T) {
 	assertRefused(t, requester, "merge", "merge")
 }
 
-// A pre-commit hook that fails does not stop c3po harness commit: the
+// A pre-commit hook that fails does not stop k2so harness commit: the
 // broker commits with hooks off. Nothing checked the commit's content and
 // it sits on the Session's branch, so the Step's lever is reversible.
 func TestACommitRunsNoHooks(t *testing.T) {

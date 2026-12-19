@@ -8,7 +8,7 @@ import (
 
 // sessionHookJSON is the PreToolUse hook a harness worktree carries. Grok,
 // Claude, and Codex load it from the worktree, so a session started with
-// c3po runs c3po ast hook and a session started any other way does not.
+// c3po runs k2so ast hook and a session started any other way does not.
 const sessionHookJSON = `{
   "hooks": {
     "PreToolUse": [
@@ -80,7 +80,7 @@ func excludeSessionHooks(worktree string) error {
 	if text != "" && !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
-	text += "# c3po harness ast hook, this worktree only\n" + strings.Join(add, "\n") + "\n"
+	text += "# k2so harness ast hook, this worktree only\n" + strings.Join(add, "\n") + "\n"
 	return os.WriteFile(exclude, []byte(text), 0o644)
 }
 

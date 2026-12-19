@@ -95,7 +95,7 @@ func TestATaskRunsInAChildAndReplies(t *testing.T) {
 	// The recipient's conversation is untouched: its pane got lines only.
 	notices := w.desk.noticesFor(x)
 	if len(notices) != 3 || notices[2] != "" || !strings.HasPrefix(notices[0], "task "+id+" from abc 3: child "+child) ||
-		notices[1] != "task "+id+" finished in child "+child+"; c3po harness merge "+child+" to take the work" {
+		notices[1] != "task "+id+" finished in child "+child+"; k2so harness merge "+child+" to take the work" {
 		t.Fatalf("recipient notices %q", notices)
 	}
 	c, err := w.broker.fullSession(child)

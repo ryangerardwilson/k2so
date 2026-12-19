@@ -435,7 +435,7 @@ func TestTheDeskNeverCallsTheOCRTesseract(t *testing.T) {
 	if peer, err := d.StampPane("%5"); err != nil || peer != "r1" {
 		t.Fatalf("stamp %q %v", peer, err)
 	}
-	if name, err := d.StartSession("/r/abc", []string{"A=1"}, []string{"c3po", "claude"}, false); err != nil || name != "abc-2" {
+	if name, err := d.StartSession("/r/abc", []string{"A=1"}, []string{"k2so", "claude"}, false); err != nil || name != "abc-2" {
 		t.Fatalf("start %q %v", name, err)
 	}
 	calls := readFile(t, log)
@@ -444,7 +444,7 @@ func TestTheDeskNeverCallsTheOCRTesseract(t *testing.T) {
 			t.Fatalf("the OCR tesseract was called: %q", calls)
 		}
 	}
-	for _, want := range []string{"app resolve session %5", "app manage session abc", "app stamp pane %5", "app start session /r/abc --env A=1 -- c3po claude"} {
+	for _, want := range []string{"app resolve session %5", "app manage session abc", "app stamp pane %5", "app start session /r/abc --env A=1 -- k2so claude"} {
 		if !strings.Contains(calls, want+"\n") {
 			t.Fatalf("missing %q in %q", want, calls)
 		}

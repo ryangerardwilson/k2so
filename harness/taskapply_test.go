@@ -303,13 +303,13 @@ func TestAReadOnlyTaskRefusesTheApply(t *testing.T) {
 }
 
 // A refused write into the worktree of a task this Session requested names
-// c3po harness apply for it; a write into another repo still names a task.
+// k2so harness apply for it; a write into another repo still names a task.
 func TestARefusedWriteIntoARequestedTaskNamesTheApply(t *testing.T) {
 	a := newApplyWorld(t)
 	stranger := newRepo(t, map[string]string{"s.txt": "s\n"})
 	for _, c := range []struct{ file, want string }{
-		{filepath.Join(a.task.Worktree, "f.txt"), "run `c3po harness apply --session " + a.task.ID + " <diff>`"},
-		{filepath.Join(stranger, "s.txt"), "run `c3po harness task --repo "},
+		{filepath.Join(a.task.Worktree, "f.txt"), "run `k2so harness apply --session " + a.task.ID + " <diff>`"},
+		{filepath.Join(stranger, "s.txt"), "run `k2so harness task --repo "},
 	} {
 		req := brokerwire.Request{Op: "patch", Dir: a.requester.Worktree,
 			Args: []string{"patch", c.file, "--expect-hash", fileHash(c.file), "--old", "s", "--new", "S"}}
@@ -322,7 +322,7 @@ func TestARefusedWriteIntoARequestedTaskNamesTheApply(t *testing.T) {
 }
 
 // Inside the requester's sandbox the worktree of its task stays read-only,
-// and c3po harness apply through the broker is the way.
+// and k2so harness apply through the broker is the way.
 func TestTheSandboxStillCannotWriteTheTaskWorktree(t *testing.T) {
 	needLandlock(t)
 	a := newApplyWorld(t)

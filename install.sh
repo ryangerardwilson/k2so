@@ -18,12 +18,43 @@ Usage:
   install.sh help            Show this help
 
 Installs to \$K2SO_INSTALL_DIR or ~/.local/bin.
+Writes the Omarchy account dispatchers for claude, codex, and grok so the bare names run k2so.
 EOF
 }
 
 die() {
   printf 'Error: %s\n' "$*" >&2
   exit 1
+}
+
+install_session_path_hook() {
+  local bashrc="${HOME}/.bashrc"
+  local begin="# c3po-shim:begin"
+  local end="# c3po-shim:end"
+  local block
+  block=$(cat <<'EOF'
+# c3po-shim:begin
+case "${BASH_ENV:-}" in
+  */k2so/harness/sessions/*/bin/path.sh)
+    [ -f "$BASH_ENV" ] && . "$BASH_ENV"
+    ;;
+esac
+# c3po-shim:end
+EOF
+)
+  [[ -f "$bashrc" ]] || touch "$bashrc"
+  if grep -qF "$begin" "$bashrc"; then
+    local tmp
+    tmp=$(mktemp)
+    awk -v begin="$begin" -v end="$end" -v block="$block" '
+      $0 == begin { print block; skip = 1; next }
+      skip && $0 == end { skip = 0; next }
+      !skip { print }
+    ' "$bashrc" >"$tmp"
+    mv "$tmp" "$bashrc"
+    return 0
+  fi
+  printf '\n%s\n' "$block" >>"$bashrc"
 }
 
 install_from_source() {
@@ -49,6 +80,11 @@ install_from_source() {
   ldflags="-s -w -X ${pkg}.Version=${version} -X ${pkg}.Commit=${commit} -X ${pkg}.SourceHash=${source_hash} -X ${pkg}.BuildTime=${build_time}"
   (cd "$source_path" && GOWORK=off CGO_ENABLED=0 go build -ldflags "$ldflags" -o "$INSTALL_DIR/$APP" ./cmd/k2so)
   chmod 755 "$INSTALL_DIR/$APP"
+  if command -v omarchy-agent-account-home >/dev/null 2>&1; then
+    "$INSTALL_DIR/$APP" harness dispatchers ||
+      printf "Warning: the agent dispatchers were not written; claude, codex, and grok do not go through k2so\n" >&2
+  fi
+  install_session_path_hook
   "$INSTALL_DIR/$APP" version
 }
 

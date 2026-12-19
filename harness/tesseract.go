@@ -21,7 +21,7 @@ const (
 	tesseractHyprBackup = "hypr.backup"
 )
 
-// tesseractCommand is c3po harness tesseract, which the tesseract shim in a
+// tesseractCommand is k2so harness tesseract, which the tesseract shim in a
 // Session runs. A desktop command, as the harness config splits them, is a
 // request to the broker and is refused when there is none. apply --session
 // <id> --expect-hash <sha256> is the operator running what a Session
@@ -62,7 +62,7 @@ func tesseractCommand(args []string, stdout, stderr io.Writer) int {
 // command, the config's [tesseract] stage list, can write the live Hypr
 // files or the desktop record, so the broker does not run it: it stages the
 // argv in the Session's deploy directory, replacing any earlier stage, and
-// prints the SHA-256 of the staged file for c3po harness tesseract apply
+// prints the SHA-256 of the staged file for k2so harness tesseract apply
 // --session <id> --expect-hash <sha256>, a line it also copies to the
 // operator's clipboard. apply theme is not staged: applyTheme applies the
 // Session's own theme/ at once. Any other tesseract command is refused. The request is
@@ -113,13 +113,13 @@ func (b *Broker) tesseract(s *Session, req brokerwire.Request, stdout, stderr io
 		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
 	}
 	hash := stageHash(argv)
-	apply := fmt.Sprintf("c3po harness tesseract apply --session %s --expect-hash %s", s.ID, hash)
+	apply := fmt.Sprintf("k2so harness tesseract apply --session %s --expect-hash %s", s.ID, hash)
 	fmt.Fprintf(stdout, "staged %s, sha256 %s; operator applies with: %s\n", detail, hash, apply)
 	b.copyApplyLine(apply, stderr)
 	return 0
 }
 
-// tesseractApply is the operator's c3po harness tesseract apply --session
+// tesseractApply is the operator's k2so harness tesseract apply --session
 // <id> --expect-hash <sha256>. It reads the one desktop command that
 // Session staged and refuses, running nothing, unless the SHA-256 of the
 // staged file is hash: a stage made after the operator's review is not
@@ -132,12 +132,12 @@ func (b *Broker) tesseract(s *Session, req brokerwire.Request, stdout, stderr io
 func (b *Broker) tesseractApply(id, hash string, stdout, stderr io.Writer) int {
 	s, err := stagedSession(id)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po harness tesseract apply:", err)
+		fmt.Fprintln(stderr, "k2so harness tesseract apply:", err)
 		return 1
 	}
 	detail := "apply tesseract"
 	refuse := func(why string, code int) int {
-		fmt.Fprintln(stderr, "c3po harness tesseract apply:", why)
+		fmt.Fprintln(stderr, "k2so harness tesseract apply:", why)
 		if err := refuseStep(s.ID, "run", detail, "tesseract", why); err != nil {
 			fmt.Fprintf(stderr, "c3po: record: %s\n", err)
 		}

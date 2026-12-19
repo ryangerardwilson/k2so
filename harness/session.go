@@ -26,7 +26,7 @@ type Session struct {
 	Branch   string
 	Base     string
 	// BaseBranch is the local branch --base named when the worktree was
-	// cut from it, or "": c3po harness land fast-forwards it when the
+	// cut from it, or "": k2so harness land fast-forwards it when the
 	// task's checkout cannot.
 	BaseBranch string
 	Scratch    string
@@ -35,7 +35,7 @@ type Session struct {
 	Socket     string
 	Depth      int
 	// RequestedBy is the Session that asked the broker for this one on
-	// another repo with c3po harness task.
+	// another repo with k2so harness task.
 	RequestedBy string
 	// ReadOnly Sessions get no broker write or merge.
 	ReadOnly bool
@@ -192,7 +192,7 @@ func writeSessionShims(bin, self string) error {
 func (b *Broker) adopt(s *Session, path string) error {
 	path = filepath.Clean(path)
 	if !harnessWorktree(b.Root, path) {
-		return fmt.Errorf("%s is not a c3po grok worktree", path)
+		return fmt.Errorf("%s is not a k2so grok worktree", path)
 	}
 	parent := filepath.Dir(path)
 	s.Worktree = path

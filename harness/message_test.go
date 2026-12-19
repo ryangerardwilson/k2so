@@ -47,7 +47,7 @@ func TestAReportWaitsInTheInbox(t *testing.T) {
 	}
 	id := strings.Fields(out)[2]
 	notices := w.desk.noticesFor(x)
-	if len(notices) != 1 || notices[0] != "report "+id+" from abc 3: c3po harness read "+id || strings.Contains(notices[0], "green") {
+	if len(notices) != 1 || notices[0] != "report "+id+" from abc 3: k2so harness read "+id || strings.Contains(notices[0], "green") {
 		t.Fatalf("notices %q", notices)
 	}
 	checks, _ := stepChecks(abc.ID, "message")

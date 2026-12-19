@@ -19,7 +19,7 @@ import (
 // to be rootful. The broker runs them as the operator instead.
 var containerCLIs = []string{"docker", "podman", "supabase"}
 
-// containerCommand is c3po harness docker, podman, or supabase, which the
+// containerCommand is k2so harness docker, podman, or supabase, which the
 // shims of those names in a Session run. Inside a Session it is a request
 // to the broker. Outside a Session it runs the program on PATH past the
 // shims.

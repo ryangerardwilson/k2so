@@ -26,9 +26,9 @@ var (
 )
 
 var publishUsage = map[string]string{
-	"fetch":  "usage: c3po harness fetch [--session <id>] <remote> <branch>",
-	"rebase": "usage: c3po harness rebase [--session <id>] <upstream>",
-	"push":   "usage: c3po harness push [--session <id>] <remote> <branch>",
+	"fetch":  "usage: k2so harness fetch [--session <id>] <remote> <branch>",
+	"rebase": "usage: k2so harness rebase [--session <id>] <upstream>",
+	"push":   "usage: k2so harness push [--session <id>] <remote> <branch>",
 }
 
 // publishRequest is one parsed publish command. remote is empty for a
@@ -90,7 +90,7 @@ func refName(what, name string) error {
 	return nil
 }
 
-// publish is c3po harness fetch, rebase, or push from inside s. The broker
+// publish is k2so harness fetch, rebase, or push from inside s. The broker
 // holds its write lock for the git it runs.
 func (b *Broker) publish(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	b.mu.Lock()
@@ -106,7 +106,7 @@ func publishCommand(op string, args []string, stdout, stderr io.Writer) int {
 		err = fmt.Errorf("outside a harness Session, --session <id> is required; %s", publishUsage[op])
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po harness %s: %s\n", op, err)
+		fmt.Fprintf(stderr, "k2so harness %s: %s\n", op, err)
 		return 2
 	}
 	return runPublish(nil, op, args, stdout, stderr)

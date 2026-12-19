@@ -11,7 +11,7 @@ import (
 	"github.com/ryangerardwilson/k2so/harness/internal/landlock"
 )
 
-// Task 1.1: c3po claude opens a Session, runs the agent confined in its
+// Task 1.1: k2so claude opens a Session, runs the agent confined in its
 // worktree with its arguments unchanged, passes its exit status through,
 // and closes the Session and its Task.
 func TestLaunchRunsTheAgentConfined(t *testing.T) {
@@ -81,8 +81,8 @@ func TestKernelGapsRefuseALaunch(t *testing.T) {
 	}
 }
 
-// What c3po harness gaps prints for this kernel: an empty list does not
-// refuse, so c3po grok with no flag starts as before; a non-empty list
+// What k2so harness gaps prints for this kernel: an empty list does not
+// refuse, so k2so grok with no flag starts as before; a non-empty list
 // refuses without --allow-kernel-gaps.
 func TestThisKernelsGapsDecideTheLaunch(t *testing.T) {
 	gaps := landlock.Gaps()
@@ -244,7 +244,7 @@ func TestAnInteractiveClaudeStartsInDefaultMode(t *testing.T) {
 
 func TestPromptNamesTheConfinedClaudeRule(t *testing.T) {
 	for _, fact := range []string{"Claude inside the harness does not run in `bypassPermissions`: the process is uid 0, and the harness is the gate",
-		"A bare `claude` starts in `default` mode", "For a headless Claude task the harness allows Bash so `c3po ast`, `c3po harness`, and `aws` run", "the sandbox and the broker decide what those commands may do",
+		"A bare `claude` starts in `default` mode", "For a headless Claude task the harness allows Bash so `c3po ast`, `k2so harness`, and `aws` run", "the sandbox and the broker decide what those commands may do",
 		"A task does not read another session's scratch", "`aws s3 sync` into its own scratch", "`aws configure list-profiles`"} {
 		if !strings.Contains(agentPrompt, fact) {
 			t.Errorf("the prompt does not say %q", fact)

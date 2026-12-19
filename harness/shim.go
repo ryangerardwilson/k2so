@@ -11,13 +11,13 @@ import (
 // shimNames are the agent names the shims take over.
 var shimNames = []string{"claude", "codex", "grok"}
 
-// WriteShims writes one shim per agent into dir. A shim runs c3po <agent>
+// WriteShims writes one shim per agent into dir. A shim runs k2so <agent>
 // with its arguments unchanged, so `codex resume <thread_id>`, `codex
 // --profile <profile> resume <thread_id>`, and `grok --resume <session-id>`
-// reach the launcher as they are. c3po is the absolute c3po binary.
+// reach the launcher as they are. c3po is the absolute k2so binary.
 func WriteShims(dir, c3po string) error {
 	if !filepath.IsAbs(c3po) {
-		return fmt.Errorf("the shims need an absolute c3po path, not %q", c3po)
+		return fmt.Errorf("the shims need an absolute k2so path, not %q", c3po)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -30,9 +30,9 @@ func WriteShims(dir, c3po string) error {
 	return nil
 }
 
-// writeShim writes dir/name, which runs c3po command with its arguments.
+// writeShim writes dir/name, which runs k2so command with its arguments.
 func writeShim(dir, name, c3po, command string) error {
-	body := fmt.Sprintf("#!/bin/sh\n%s: %s runs c3po %s\nexec %s %s \"$@\"\n", shimMarker, name, command, shellQuote(c3po), command)
+	body := fmt.Sprintf("#!/bin/sh\n%s: %s runs k2so %s\nexec %s %s \"$@\"\n", shimMarker, name, command, shellQuote(c3po), command)
 	path := filepath.Join(dir, name)
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(body), 0o755); err != nil {
@@ -66,7 +66,7 @@ func shellQuote(s string) string {
 
 func shimsCommand(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 1 {
-		fmt.Fprintln(stderr, "usage: c3po harness shims <dir>")
+		fmt.Fprintln(stderr, "usage: k2so harness shims <dir>")
 		return 2
 	}
 	self, err := os.Executable()
@@ -74,7 +74,7 @@ func shimsCommand(args []string, stdout, stderr io.Writer) int {
 		err = WriteShims(args[0], self)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po harness shims:", err)
+		fmt.Fprintln(stderr, "k2so harness shims:", err)
 		return 1
 	}
 	fmt.Fprintf(stdout, "wrote claude, codex, and grok shims to %s; put it first on PATH\n", args[0])

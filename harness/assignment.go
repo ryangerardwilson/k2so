@@ -68,7 +68,7 @@ func (b *Broker) sendTask(s *Session, r sendRequest, body []byte, from, to, addr
 		fmt.Fprintf(stderr, "c3po: task: %s\n", err)
 		return 1
 	}
-	b.notify(to, id, fmt.Sprintf("task %d from %s: child %s works on it; c3po harness read %d", id, b.address(from), child.ID, id), stderr)
+	b.notify(to, id, fmt.Sprintf("task %d from %s: child %s works on it; k2so harness read %d", id, b.address(from), child.ID, id), stderr)
 	if err := startAssignment(b, id); err != nil {
 		why := fmt.Sprintf("the broker could not start child %s: %s", child.ID, err)
 		if err := endSession(child); err != nil {
@@ -82,10 +82,10 @@ func (b *Broker) sendTask(s *Session, r sendRequest, body []byte, from, to, addr
 	return 0
 }
 
-// startAssignment runs c3po harness __assignment <message> detached with
+// startAssignment runs k2so harness __assignment <message> detached with
 // the operator's environment, so the child outlives the sender's agent.
 // Its output, and the child's, goes to assignments/<message>.log under the
-// broker's root, which c3po harness tasks reads.
+// broker's root, which k2so harness tasks reads.
 var startAssignment = func(b *Broker, message int) error {
 	if testing.Testing() {
 		// The detached run reads the operator's harness config and store.
@@ -127,7 +127,7 @@ func (b *Broker) assignmentLog(message int) string {
 	return filepath.Join(b.Root, "assignments", itoa(message)+".log")
 }
 
-// assignmentCommand is c3po harness __assignment <message>
+// assignmentCommand is k2so harness __assignment <message>
 // [--allow-kernel-gaps], which only the broker starts.
 func assignmentCommand(args []string, stderr io.Writer) int {
 	if !outsideSessions("__assignment", stderr) {
@@ -139,7 +139,7 @@ func assignmentCommand(args []string, stderr io.Writer) int {
 		id, _ = strconv.Atoi(args[0])
 	}
 	if id < 1 {
-		fmt.Fprintln(stderr, "usage: c3po harness __assignment <message-id>")
+		fmt.Fprintln(stderr, "usage: k2so harness __assignment <message-id>")
 		return 2
 	}
 	b, err := NewBroker()
@@ -217,10 +217,10 @@ func (b *Broker) runAssignment(message int, stderr io.Writer) int {
 		if err != nil {
 			fmt.Fprintf(stderr, "c3po: reply to task %d: %s\n", message, err)
 		} else {
-			b.notify(from, rid, fmt.Sprintf("report %d from %s: task %d finished; c3po harness read %d", rid, b.address(m.To), message, rid), stderr)
+			b.notify(from, rid, fmt.Sprintf("report %d from %s: task %d finished; k2so harness read %d", rid, b.address(m.To), message, rid), stderr)
 		}
 	}
-	_ = b.desk().Notice(m.To, fmt.Sprintf("task %d finished in child %s; c3po harness merge %s to take the work", message, child.ID, child.ID))
+	_ = b.desk().Notice(m.To, fmt.Sprintf("task %d finished in child %s; k2so harness merge %s to take the work", message, child.ID, child.ID))
 	return code
 }
 
@@ -257,7 +257,7 @@ func (b *Broker) failTask(message int, child *Session, from, to, why, output str
 		if err != nil {
 			fmt.Fprintf(stderr, "c3po: failure report for task %d: %s\n", message, err)
 		} else {
-			b.notify(from, rid, fmt.Sprintf("report %d from %s: task %d failed; c3po harness read %d", rid, b.address(to), message, rid), stderr)
+			b.notify(from, rid, fmt.Sprintf("report %d from %s: task %d failed; k2so harness read %d", rid, b.address(to), message, rid), stderr)
 		}
 	}
 	_ = b.desk().Notice(to, fmt.Sprintf("task %d failed in child %s; nothing to merge", message, child.ID))
@@ -291,7 +291,7 @@ func replyBody(message, code int, child *Session, c Closed, output string) strin
 	if len(c.Checks) == 0 {
 		b.WriteString("no closing checks are configured\n")
 	}
-	fmt.Fprintf(&b, "the recipient takes the work with c3po harness merge %s\n\nsummary:\n%s\n", child.ID, strings.TrimSpace(tail(output, replyTail)))
+	fmt.Fprintf(&b, "the recipient takes the work with k2so harness merge %s\n\nsummary:\n%s\n", child.ID, strings.TrimSpace(tail(output, replyTail)))
 	if b.Len() > maxBody {
 		return b.String()[:maxBody]
 	}

@@ -451,7 +451,7 @@ func prCreateRefusal(args []string) string {
 	return ""
 }
 
-// ghCommand is c3po harness gh. Inside a Session it asks the broker, which
+// ghCommand is k2so harness gh. Inside a Session it asks the broker, which
 // runs the real gh outside the sandbox. apply --session <id> --expect-hash
 // <sha256> is the operator running the gh command a Session staged, and is
 // refused inside a Session. Outside a Session anything else execs gh here.
@@ -596,7 +596,7 @@ func (b *Broker) prMerge(s *Session, number, slug, bin string, env []string, det
 
 // stageGH writes argv, a merge the broker composed and did not run because
 // of why, to the Session's deploy directory, replacing any earlier gh
-// stage, prints its SHA-256 with the line c3po harness gh apply --session
+// stage, prints its SHA-256 with the line k2so harness gh apply --session
 // <id> --expect-hash <sha256>, and copies that line to the operator's
 // clipboard. The Step's lever is reversible: a stage.
 func (b *Broker) stageGH(s *Session, argv []string, why, detail string, refuse func(string, int) int, stdout, stderr io.Writer) int {
@@ -622,13 +622,13 @@ func (b *Broker) stageGH(s *Session, argv []string, why, detail string, refuse f
 	}
 	fmt.Fprintf(stderr, "c3po: broker: %s: %s, so the broker does not merge it\n", detail, why)
 	hash := stageHash(body)
-	apply := fmt.Sprintf("c3po harness gh apply --session %s --expect-hash %s", s.ID, hash)
+	apply := fmt.Sprintf("k2so harness gh apply --session %s --expect-hash %s", s.ID, hash)
 	fmt.Fprintf(stdout, "staged %s, sha256 %s; operator applies with: %s\n", command, hash, apply)
 	b.copyApplyLine(apply, stderr)
 	return 0
 }
 
-// ghApply is the operator's c3po harness gh apply --session <id>
+// ghApply is the operator's k2so harness gh apply --session <id>
 // --expect-hash <sha256>. It reads the one gh command that Session staged
 // and refuses, running nothing, unless the SHA-256 of the staged file is
 // hash and it is a merge the broker composed. Then it prints the command
@@ -640,12 +640,12 @@ func (b *Broker) stageGH(s *Session, argv []string, why, detail string, refuse f
 func (b *Broker) ghApply(id, hash string, stdout, stderr io.Writer) int {
 	s, err := stagedSession(id)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po harness gh apply:", err)
+		fmt.Fprintln(stderr, "k2so harness gh apply:", err)
 		return 1
 	}
 	detail := "apply gh"
 	refuse := func(why string, code int) int {
-		fmt.Fprintln(stderr, "c3po harness gh apply:", why)
+		fmt.Fprintln(stderr, "k2so harness gh apply:", why)
 		if err := refuseStep(s.ID, "run", detail, "gh", why); err != nil {
 			fmt.Fprintf(stderr, "c3po: record: %s\n", err)
 		}
@@ -688,7 +688,7 @@ func (b *Broker) ghApply(id, hash string, stdout, stderr io.Writer) int {
 		_ = os.Remove(pending)
 		fmt.Fprintf(stdout, "merged %s#%s as %s\n", argv[4], argv[2], merged.Detail)
 	} else {
-		fmt.Fprintf(stderr, "c3po harness gh apply: %s#%s is not merged: %s; it stays staged\n", argv[4], argv[2], merged.Detail)
+		fmt.Fprintf(stderr, "k2so harness gh apply: %s#%s is not merged: %s; it stays staged\n", argv[4], argv[2], merged.Detail)
 		code = max(code, 1)
 	}
 	checks := []Check{{Name: "gh", Result: "allowed"}, exit, merged, lever(leverVerified)}

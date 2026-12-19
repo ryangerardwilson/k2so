@@ -45,7 +45,7 @@ type taskRow struct {
 	Ended       int64  `json:"ended_at"`
 }
 
-// taskSessions are the Sessions requester asked for with c3po harness task.
+// taskSessions are the Sessions requester asked for with k2so harness task.
 func taskSessions(t *testing.T, requester *Session) []taskRow {
 	t.Helper()
 	var rows []taskRow
@@ -268,7 +268,7 @@ func TestATaskWritesOnlyItsOwnWorktree(t *testing.T) {
 	if code != 1 || readFile(t, target) != "f2\n" {
 		t.Fatalf("requester patch %d: %s", code, got)
 	}
-	if !strings.Contains(got, "outside this Session's worktree") || !strings.Contains(got, "to change "+root+", run `c3po harness task --repo "+root+" <agent>`") {
+	if !strings.Contains(got, "outside this Session's worktree") || !strings.Contains(got, "to change "+root+", run `k2so harness task --repo "+root+" <agent>`") {
 		t.Fatalf("refusal: %s", got)
 	}
 	checks, _ := stepChecks(requester.ID, "edit")

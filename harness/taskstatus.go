@@ -13,11 +13,11 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/sqlxdb"
 )
 
-// taskLogTail is how many bytes of a running task's log c3po harness tasks
+// taskLogTail is how many bytes of a running task's log k2so harness tasks
 // <id> prints.
 const taskLogTail = 2000
 
-// sentTask is one task a peer sent, as c3po harness tasks shows it. Every
+// sentTask is one task a peer sent, as k2so harness tasks shows it. Every
 // field is read from the store or the runner's log, never stored.
 type sentTask struct {
 	ID       int    `json:"id"`
@@ -79,7 +79,7 @@ func sentTasks(peer, where string) ([]sentTask, error) {
 	return out, nil
 }
 
-// tasks is c3po harness tasks [<message-id>] inside a Session: how each
+// tasks is k2so harness tasks [<message-id>] inside a Session: how each
 // task this Session's peer sent is doing, or one task with its runner's
 // output so far.
 func (b *Broker) tasks(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
@@ -88,7 +88,7 @@ func (b *Broker) tasks(s *Session, req brokerwire.Request, stdout, stderr io.Wri
 		id, _ = strconv.Atoi(req.Args[0])
 	}
 	if len(req.Args) > 1 || len(req.Args) == 1 && id < 1 {
-		fmt.Fprintln(stderr, "usage: c3po harness tasks [<task-id>]")
+		fmt.Fprintln(stderr, "usage: k2so harness tasks [<task-id>]")
 		return 2
 	}
 	why := b.bind(s, stderr)
@@ -105,7 +105,7 @@ func (b *Broker) tasks(s *Session, req brokerwire.Request, stdout, stderr io.Wri
 		rows, err = sentTasks(peer, where)
 	}
 	if err == nil && id != 0 && len(rows) == 0 {
-		err = fmt.Errorf("message %d is not a task this peer sent; c3po harness tasks lists them", id)
+		err = fmt.Errorf("message %d is not a task this peer sent; k2so harness tasks lists them", id)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, "c3po:", err)
@@ -124,7 +124,7 @@ func (b *Broker) tasks(s *Session, req brokerwire.Request, stdout, stderr io.Wri
 	}
 	fmt.Fprintf(stdout, "state: %s\n", r.state())
 	if r.Reply != 0 {
-		fmt.Fprintf(stdout, "report: c3po harness read %d\n", r.Reply)
+		fmt.Fprintf(stdout, "report: k2so harness read %d\n", r.Reply)
 	}
 	if log, err := os.ReadFile(b.assignmentLog(r.ID)); err == nil && strings.TrimSpace(string(log)) != "" {
 		fmt.Fprintf(stdout, "\noutput so far:\n%s\n", strings.TrimSpace(tail(string(log), taskLogTail)))

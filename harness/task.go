@@ -23,7 +23,7 @@ type taskRequest struct {
 	args     []string
 }
 
-const taskUsage = "usage: c3po harness task --repo <path> [--base <rev>] [--read-only] <agent> [-- args...]"
+const taskUsage = "usage: k2so harness task --repo <path> [--base <rev>] [--read-only] <agent> [-- args...]"
 
 func parseTask(args []string) (taskRequest, error) {
 	var r taskRequest
@@ -33,7 +33,7 @@ func parseTask(args []string) (taskRequest, error) {
 			r.args = args[i+1:]
 			i = len(args)
 		case a == "--writable" || a == "--lease":
-			return r, fmt.Errorf("c3po harness task takes no %s: a task Session gets nothing from its requester; %s", a, taskUsage)
+			return r, fmt.Errorf("k2so harness task takes no %s: a task Session gets nothing from its requester; %s", a, taskUsage)
 		case (a == "--repo" || a == "--base") && i+1 < len(args):
 			i++
 			if a == "--repo" {

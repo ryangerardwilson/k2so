@@ -2,9 +2,7 @@
 
 ## Purpose
 k2so is the harness CLI. It launches coding agents and brokers their writes. c3po remains the tooling CLI.
-
 ## Requirements
-
 ### Requirement: k2so is the harness command
 
 `k2so` SHALL print its version for `k2so version`. `k2so help` SHALL name the harness commands and SHALL say that tool commands stay on `c3po`. `k2so harness`, `k2so claude`, `k2so codex`, `k2so grok`, and `k2so fork` SHALL run the harness. An unknown command SHALL exit 2.
@@ -23,3 +21,14 @@ The repository SHALL NOT hardcode a personal home directory, token, or machine n
 - **WHEN** the operator runs `k2so help`
 - **THEN** the text SHALL name `k2so`
 - **AND** the text SHALL say tool commands stay on `c3po`
+
+### Requirement: Install writes the agent dispatchers
+
+`k2so harness dispatchers` SHALL write Omarchy's account dispatchers for each installed `claude`, `codex`, and `grok`. Each dispatcher SHALL set the account home the way Omarchy's dispatcher does and then run `k2so <agent>` with its arguments unchanged. `install.sh` SHALL run that command when Omarchy's account helper is present. `install.sh` SHALL also write a bashrc hook that sources `BASH_ENV` when it is a Session PATH file under `k2so/harness/sessions`.
+
+#### Scenario: A bare name reaches k2so
+
+- **GIVEN** the dispatchers k2so wrote lead PATH
+- **WHEN** the operator types `grok --resume a`
+- **THEN** `k2so grok --resume a` SHALL run
+

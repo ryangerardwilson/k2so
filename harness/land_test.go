@@ -206,7 +206,7 @@ func TestADirectFastForwardInTheSandboxStillFails(t *testing.T) {
 	}
 }
 
-// After a land, c3po harness merge still merges a child into its parent's
+// After a land, k2so harness merge still merges a child into its parent's
 // worktree and leaves the task's checkout where the land put it.
 func TestAChildMergeStillTargetsTheParentWorktree(t *testing.T) {
 	needLandlock(t)

@@ -14,13 +14,13 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/sqlxdb"
 )
 
-// taskApplyOp is the broker operation c3po harness apply sends. apply is
+// taskApplyOp is the broker operation k2so harness apply sends. apply is
 // already c3po ast apply in the Session's own worktree.
 const taskApplyOp = "taskapply"
 
-const taskApplyUsage = "usage: c3po harness apply --session <id> <diff>"
+const taskApplyUsage = "usage: k2so harness apply --session <id> <diff>"
 
-// parseTaskApply reads c3po harness apply --session <id> <diff>.
+// parseTaskApply reads k2so harness apply --session <id> <diff>.
 func parseTaskApply(args []string) (string, string, error) {
 	if len(args) != 3 || args[0] != "--session" || args[1] == "" || args[1][0] == '-' || args[2] == "" || args[2][0] == '-' {
 		return "", "", errors.New(taskApplyUsage)
@@ -28,7 +28,7 @@ func parseTaskApply(args []string) (string, string, error) {
 	return args[1], args[2], nil
 }
 
-// taskApply is c3po harness apply from inside s: the broker runs c3po ast
+// taskApply is k2so harness apply from inside s: the broker runs k2so ast
 // apply on a diff in the scratch of a task s requested, in that task's
 // worktree and nowhere else, from outside the sandbox, which still cannot
 // write that worktree. It is for a task whose agent wrote its patch and is
@@ -51,7 +51,7 @@ func (b *Broker) taskApply(s *Session, req brokerwire.Request, stdout, stderr io
 	}
 	t, why := publishTargetFor(s, id)
 	if why == "" && t.RequestedBy != s.ID {
-		why = fmt.Sprintf("session %s did not request session %s with c3po harness task; only a task's requester applies its diff", s.ID, id)
+		why = fmt.Sprintf("session %s did not request session %s with k2so harness task; only a task's requester applies its diff", s.ID, id)
 	}
 	if why != "" {
 		steps.refuse(stderr, id+" "+diff, "apply", why)
@@ -177,7 +177,7 @@ func takeWriter(s *Session, repo, name string) (func(io.Writer), string) {
 	}, ""
 }
 
-// applyInWorktree runs c3po ast apply --from-file diff in worktree, with
+// applyInWorktree runs k2so ast apply --from-file diff in worktree, with
 // every path the diff names confined to worktree and kept out of its .git.
 // It returns the paths the diff names, the guard that refused one, or "",
 // and the exit status.

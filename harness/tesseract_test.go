@@ -60,7 +60,7 @@ func TestTesseractDesktopGoesThroughTheBroker(t *testing.T) {
 	s := w.session()
 	out, code := w.inside(s, s.Worktree, "sh", "-c", "tesseract apply desktop")
 	hash := stageHash([]byte(`["apply","desktop"]`))
-	if code != 0 || out != "staged tesseract apply desktop, sha256 "+hash+"; operator applies with: c3po harness tesseract apply --session "+s.ID+" --expect-hash "+hash+"\n" {
+	if code != 0 || out != "staged tesseract apply desktop, sha256 "+hash+"; operator applies with: k2so harness tesseract apply --session "+s.ID+" --expect-hash "+hash+"\n" {
 		t.Fatalf("apply desktop: %d %q", code, out)
 	}
 	hypr := filepath.Join(w.home, ".config", "hypr")

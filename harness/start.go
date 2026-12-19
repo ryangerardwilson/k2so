@@ -10,7 +10,7 @@ import (
 	"github.com/ryangerardwilson/k2so/internal/brokerwire"
 )
 
-// Start is what c3po claude, codex, and grok run, and so what the bare
+// Start is what k2so claude, codex, and grok run, and so what the bare
 // names run through the account dispatchers. It selects the agent's
 // account when its variable is unset, then asks tesseract, which reads
 // tmux, where this pane is. In the root session it runs the agent

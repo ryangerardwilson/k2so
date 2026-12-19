@@ -130,17 +130,17 @@ func TestParseExports(t *testing.T) {
 func TestShimsRouteBareNamesToTheLauncher(t *testing.T) {
 	dir := t.TempDir()
 	c3po := filepath.Join(t.TempDir(), "c3po")
-	if err := os.WriteFile(c3po, []byte("#!/bin/sh\necho c3po \"$@\"\n"), 0o755); err != nil {
+	if err := os.WriteFile(c3po, []byte("#!/bin/sh\necho k2so \"$@\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := WriteShims(dir, c3po); err != nil {
 		t.Fatal(err)
 	}
 	for cmd, want := range map[string]string{
-		"codex resume T":               "c3po codex resume T",
-		"codex --profile glm resume T": "c3po codex --profile glm resume T",
-		"grok --resume G":              "c3po grok --resume G",
-		"claude -p 'two words'":        "c3po claude -p two words",
+		"codex resume T":               "k2so codex resume T",
+		"codex --profile glm resume T": "k2so codex --profile glm resume T",
+		"grok --resume G":              "k2so grok --resume G",
+		"claude -p 'two words'":        "k2so claude -p two words",
 	} {
 		c := exec.Command("/bin/sh", "-c", cmd)
 		c.Env = append(os.Environ(), "PATH="+dir+":/usr/bin:/bin")
