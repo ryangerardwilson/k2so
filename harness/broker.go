@@ -31,6 +31,9 @@ type Broker struct {
 	Sockets string
 	Host    Host
 	Config  Config
+	// configFromDisk is set when NewBroker loaded the harness config file.
+	// A test broker that sets Config itself does not reload that file.
+	configFromDisk bool
 	// Env is the environment an agent's is made from.
 	Env []string
 	// AllowKernelGaps is the operator's --allow-kernel-gaps: every sandbox

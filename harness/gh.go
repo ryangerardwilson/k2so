@@ -500,6 +500,7 @@ func (b *Broker) gh(s *Session, req brokerwire.Request, stdout, stderr io.Writer
 	if req.Dir != "" && !s.ownsDir(req.Dir) {
 		return refuse(fmt.Sprintf("%s was asked from %s, outside this Session's worktree, scratch, and build directory; the broker does not run it", detail, req.Dir), 1)
 	}
+	b.reloadTasks()
 	slug := ""
 	if r.Repo != "" || r.Shape == "pr merge" || r.Shape == "run watch" {
 		if slug, why = b.ghRepo(s, r.Repo); why != "" {
@@ -517,7 +518,19 @@ func (b *Broker) gh(s *Session, req brokerwire.Request, stdout, stderr io.Writer
 			return refuse(fmt.Sprintf("%s: the worktree is on %s, not this Session's branch %s; the broker does not run it", detail, head, s.Branch), 1)
 		}
 	}
-	env := operatorEnv(b.Env)
+	credSlug := slug
+	if credSlug == "" && r.Shape == "api" {
+		credSlug = slugFromAPI(r.Endpoint)
+	}
+	if credSlug == "" {
+		if own, err := originSlug(s.Worktree); err == nil {
+			credSlug = own
+		}
+	}
+	env, err := githubEnv(operatorEnv(b.Env), b.Host.Home, credSlug)
+	if err != nil {
+		return refuse(detail+": "+err.Error()+"; the broker does not run it", 1)
+	}
 	bin, err := agentBinary("gh", envValue(env, "PATH"))
 	if err != nil {
 		return refuse(err.Error(), 127)
@@ -668,7 +681,14 @@ func (b *Broker) ghApply(id, hash string, stdout, stderr io.Writer) int {
 	if !composedMerge(argv) {
 		return refuse(fmt.Sprintf("%s does not hold a merge the broker composed", pending), 1)
 	}
-	env := operatorEnv(b.Env)
+	credSlug := ""
+	if len(argv) > 4 {
+		credSlug = argv[4]
+	}
+	env, err := githubEnv(operatorEnv(b.Env), b.Host.Home, credSlug)
+	if err != nil {
+		return refuse(err.Error(), 1)
+	}
 	bin, err := agentBinary("gh", envValue(env, "PATH"))
 	if err != nil {
 		return refuse(err.Error(), 127)

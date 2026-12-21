@@ -41,7 +41,7 @@ func NewBroker() (*Broker, error) {
 	if run == "" {
 		run = filepath.Join(os.TempDir(), fmt.Sprintf("k2so-%d", host.UID))
 	}
-	return &Broker{Self: self, Host: host, Config: cfg, Env: os.Environ(),
+	return &Broker{Self: self, Host: host, Config: cfg, configFromDisk: true, Env: os.Environ(),
 		Root:    filepath.Join(state, "k2so", "harness"),
 		Sockets: filepath.Join(run, "k2so", "harness"),
 	}, nil

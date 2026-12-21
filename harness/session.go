@@ -298,6 +298,35 @@ func git(dir string, args ...string) (string, error) {
 	return strings.TrimSpace(out), err
 }
 
+// gitNet runs a git command that talks to the remote, with the mapped
+// GitHub credential for the worktree origin when the map names one.
+func gitNet(dir string, args ...string) (string, error) {
+	slug, _ := originSlug(dir)
+	env, err := githubEnv(gitEnv(), homeDir(), slug)
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.Command("git", append(append([]string{"-C", dir}, gitCredential()...), args...)...)
+	cmd.Env = env
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return stdout.String(), fmt.Errorf("git %s: %s", args[0], msg)
+	}
+	return strings.TrimSpace(stdout.String()), nil
+}
+
+func homeDir() string {
+	if home, err := os.UserHomeDir(); err == nil {
+		return home
+	}
+	return ""
+}
+
 func gitRaw(dir string, args ...string) (string, error) {
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = gitEnv()

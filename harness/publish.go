@@ -273,7 +273,7 @@ func fetchBranch(t publishTarget, r publishRequest) (string, error) {
 	if err := onBranch(t, r.remote); err != nil {
 		return "", err
 	}
-	if _, err := git(t.Worktree, "fetch", "--no-tags", r.remote, "refs/heads/"+r.ref+":refs/remotes/"+r.remote+"/"+r.ref); err != nil {
+	if _, err := gitNet(t.Worktree, "fetch", "--no-tags", r.remote, "refs/heads/"+r.ref+":refs/remotes/"+r.remote+"/"+r.ref); err != nil {
 		return "", err
 	}
 	return "fetched " + r.remote + "/" + r.ref, nil
@@ -333,7 +333,7 @@ func pushBranch(t publishTarget, r publishRequest) (string, error) {
 		return "", err
 	}
 	ref := "refs/heads/" + r.ref
-	remote, err := git(t.Worktree, "ls-remote", r.remote, ref)
+	remote, err := gitNet(t.Worktree, "ls-remote", r.remote, ref)
 	if err != nil {
 		return "", err
 	}
@@ -344,7 +344,7 @@ func pushBranch(t publishTarget, r publishRequest) (string, error) {
 			return "", fmt.Errorf("%s/%s at %s is not an ancestor of HEAD %s; not a fast-forward, nothing is forced", r.remote, r.ref, at, head)
 		}
 	}
-	if _, err := git(t.Worktree, "push", "--no-verify", r.remote, "HEAD:"+ref); err != nil {
+	if _, err := gitNet(t.Worktree, "push", "--no-verify", r.remote, "HEAD:"+ref); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("pushed %s to %s %s", head, r.remote, r.ref), nil

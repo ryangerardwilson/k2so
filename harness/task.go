@@ -163,6 +163,7 @@ func (b *Broker) openTask(requester *Session, p Profile, repo string, r taskRequ
 // operator's for every agent: an entry's agents still parse and neither
 // grant nor refuse.
 func (b *Broker) taskScope(path string) (string, string) {
+	b.reloadTasks()
 	repo := resolvedRoot(path)
 	if repo == "" {
 		return "", fmt.Sprintf("%s is not inside a git repository", path)
