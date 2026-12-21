@@ -22,7 +22,7 @@ func TestSessionHookStaysOutOfGit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(status, "settings.local") || strings.Contains(status, "c3po-ast") || strings.Contains(status, ".codex") {
+	if strings.Contains(status, "settings.local") || strings.Contains(status, "c3po-ast") || strings.Contains(status, ".codex") || strings.Contains(status, ".agents") {
 		t.Fatalf("hook files are visible to git:\n%s", status)
 	}
 }

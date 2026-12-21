@@ -27,12 +27,31 @@ const sessionHookJSON = `{
 }
 `
 
-// sessionHookFiles are the worktree paths the three agents read, and the
+const agySessionHookJSON = `{
+  "c3po-ast": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|read_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "c3po ast hook",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
+`
+
+// sessionHookFiles are the worktree paths the four agents read, and the
 // exclude lines that keep git add from committing them.
 var sessionHookFiles = []string{
 	".claude/settings.local.json",
 	".grok/hooks/c3po-ast.json",
 	".codex/hooks.json",
+	".agents/hooks.json",
 }
 
 // writeSessionHook puts the ast hook in the Session's worktree and excludes
@@ -48,7 +67,11 @@ func writeSessionHook(worktree string) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(path, []byte(sessionHookJSON), 0o644); err != nil {
+		body := sessionHookJSON
+		if rel == ".agents/hooks.json" {
+			body = agySessionHookJSON
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 			return err
 		}
 	}
