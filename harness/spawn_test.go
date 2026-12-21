@@ -157,8 +157,8 @@ func TestAGrokSessionSpawnsClaude(t *testing.T) {
 	}
 }
 
-// A Claude Session starts Grok on the same terms: the child writes ~/.grok
-// and cannot read ~/.claude.
+// A Claude Session starts Grok on the same terms: the child writes ~/.grok,
+// reads Claude's settings files, and cannot read the rest of ~/.claude.
 func TestAClaudeSessionSpawnsGrok(t *testing.T) {
 	needLandlock(t)
 	w := newWorld(t)
@@ -167,7 +167,7 @@ func TestAClaudeSessionSpawnsGrok(t *testing.T) {
 	claude := w.session()
 	mine := filepath.Join(w.home, ".grok", "sessions", "child.jsonl")
 	writeFile(t, mine, "")
-	script := "echo child >> " + mine + " && ! cat " + filepath.Join(w.home, ".claude", "settings.json") + " && ! touch " + filepath.Join(w.home, ".claude", "child.txt")
+	script := "echo child >> " + mine + " && cat " + filepath.Join(w.home, ".claude", "settings.json") + " && ! cat " + filepath.Join(w.home, ".claude", "history.jsonl") + " && ! touch " + filepath.Join(w.home, ".claude", "child.txt")
 	var out, errb bytes.Buffer
 	if code := w.broker.spawn(claude, spawnReq("grok", "--", "-c", script), &out, &errb); code != 0 {
 		t.Fatalf("claude spawning grok %d: %s %s", code, out.String(), errb.String())

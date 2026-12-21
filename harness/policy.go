@@ -99,7 +99,7 @@ func (s *Session) policy(h Host, others []string) landlock.Policy {
 	return landlock.Policy{
 		Writable: s.writable(),
 		Locked:   s.profile.Locked,
-		Hidden:   append(h.Hidden(), others...),
+		Hidden:   append(h.Hidden(), grokReadableClaudeSettings(s.profile.Name, others)...),
 		Sockets:  []string{filepath.Dir(s.Socket)},
 		Devices:  devices,
 	}
@@ -166,4 +166,33 @@ func (s *Session) agentEnv(base, strip, creds []string) []string {
 		"BUN_INSTALL_CACHE_DIR="+filepath.Join(s.Build, "bun-cache"),
 	)
 	return append(out, creds...)
+}
+
+// grokReadableClaudeSettings leaves Claude's settings files readable in a
+// Grok sandbox. Grok loads hooks from those files, and a failed read is a
+// hook load error. The rest of Claude's state stays hidden. Other agents
+// keep the whole Claude directory hidden.
+func grokReadableClaudeSettings(agent string, others []string) []string {
+	if agent != "grok" {
+		return others
+	}
+	var out []string
+	for _, path := range others {
+		if filepath.Base(path) != ".claude" {
+			out = append(out, path)
+			continue
+		}
+		entries, err := os.ReadDir(path)
+		if err != nil {
+			out = append(out, path)
+			continue
+		}
+		for _, entry := range entries {
+			if entry.Name() == "settings.json" || entry.Name() == "settings.local.json" {
+				continue
+			}
+			out = append(out, filepath.Join(path, entry.Name()))
+		}
+	}
+	return out
 }

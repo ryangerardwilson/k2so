@@ -444,22 +444,36 @@ func TestTheShimInsideASessionIsFirstOnPath(t *testing.T) {
 	}
 }
 
-// A Grok Session cannot read ~/.claude or ~/.claude.json, and a Claude
-// Session cannot read ~/.grok; each reads its own state.
+// A Grok Session reads Claude's settings files, which Grok loads as hooks,
+// and cannot read the rest of ~/.claude or ~/.claude.json. A Claude Session
+// cannot read ~/.grok. Each reads its own state.
 func TestAnotherAgentsStateIsHidden(t *testing.T) {
 	needLandlock(t)
 	w := newWorld(t)
 	writeFile(t, filepath.Join(w.home, ".claude.json"), "{\"oauthAccount\":{}}\n")
 	writeFile(t, filepath.Join(w.home, ".claude", ".credentials.json"), "{}\n")
+	writeFile(t, filepath.Join(w.home, ".claude", "settings.local.json"), "{\"hooks\":{}}\n")
 	writeFile(t, filepath.Join(w.home, ".grok", "auth.json"), "{}\n")
 	grok := w.sessionOf("grok")
-	for _, argv := range [][]string{{"cat", ".claude/.credentials.json"}, {"cat", ".claude/settings.json"}, {"cat", ".claude.json"}, {"ls", ".claude"}} {
+	for _, name := range []string{".claude/settings.json", ".claude/settings.local.json"} {
+		if out, code := w.inside(grok, grok.Worktree, "cat", filepath.Join(w.home, name)); code != 0 {
+			t.Fatalf("grok cannot read ~/%s: %s", name, out)
+		}
+	}
+	for _, argv := range [][]string{{"cat", ".claude/.credentials.json"}, {"cat", ".claude/history.jsonl"}, {"cat", ".claude.json"}, {"ls", ".claude"}} {
 		if out, code := w.inside(grok, grok.Worktree, argv[0], filepath.Join(w.home, argv[1])); code == 0 {
 			t.Fatalf("grok read ~/%s: %s", argv[1], out)
 		}
 	}
+	if out, code := w.inside(grok, grok.Worktree, "sh", "-c", "echo x >> "+filepath.Join(w.home, ".claude", "settings.json")); code == 0 {
+		t.Fatalf("grok wrote ~/.claude/settings.json: %s", out)
+	}
 	if out, code := w.inside(grok, grok.Worktree, "cat", filepath.Join(w.home, ".grok", "auth.json")); code != 0 {
 		t.Fatalf("grok cannot read its own state: %s", out)
+	}
+	codex := w.sessionOf("codex")
+	if out, code := w.inside(codex, codex.Worktree, "cat", filepath.Join(w.home, ".claude", "settings.json")); code == 0 {
+		t.Fatalf("codex read ~/.claude/settings.json: %s", out)
 	}
 	claude := w.session()
 	if out, code := w.inside(claude, claude.Worktree, "cat", filepath.Join(w.home, ".grok", "auth.json")); code == 0 {
