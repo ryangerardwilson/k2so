@@ -165,6 +165,9 @@ func (s *Session) agentEnv(base, strip, creds []string) []string {
 		"MISE_STATE_DIR="+filepath.Join(s.Build, "mise-state"),
 		"BUN_INSTALL_CACHE_DIR="+filepath.Join(s.Build, "bun-cache"),
 	)
+	if s.KeyringSocket != "" {
+		out = append(out, "DBUS_SESSION_BUS_ADDRESS=unix:path="+s.KeyringSocket)
+	}
 	return append(out, creds...)
 }
 

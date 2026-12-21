@@ -183,6 +183,7 @@ func TestAgentProfiles(t *testing.T) {
 		"claude": {"~/.claude/settings.json", "~/.claude/keybindings.json", "~/.claude/skills", "~/.claude/plugins", "~/.claude/CLAUDE.md", "~/.claude/rules", "~/.agents/skills"},
 		"codex":  {"~/.codex/config.toml", "~/.codex/skills", "~/.codex/plugins", "~/.codex/AGENTS.md", "~/.agents/skills"},
 		"grok":   {"~/.grok/config.toml", "~/.grok/pager.toml", "~/.grok/skills", "~/.grok/installed-plugins", "~/.agents/skills"},
+		"agy":    {"~/.gemini/antigravity-cli/settings.json", "~/.gemini/config/AGENTS.md", "~/.gemini/config/skills", "~/.gemini/config/mcp_config.json", "~/.agents/skills"},
 	} {
 		if got := Profiles()[name].Locked; strings.Join(got, " ") != strings.Join(want, " ") {
 			t.Fatalf("%s locked %q", name, got)

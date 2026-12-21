@@ -12,7 +12,7 @@ import (
 )
 
 const helpText = `k2so
-the harness for Claude Code, Codex, and Grok Build
+the harness for Claude Code, Codex, Grok Build, and Antigravity
 
   k2so version
     print the version
@@ -20,10 +20,10 @@ the harness for Claude Code, Codex, and Grok Build
     print this help
   k2so harness ...
     the broker, from inside a Session, and its setup outside
-  k2so claude|codex|grok [args...]
+  k2so claude|codex|grok|agy [args...]
     start that agent inside a confined Session
-  k2so fork <session> <position>
-    fork a peer
+  k2so fork <session> <position> [<agent>]
+    fork a peer, or fork into claude, codex, grok, or agy
 
 Tool commands such as ast, gmail, and skills stay on c3po.
 `
@@ -40,7 +40,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "harness":
 		return harness.Run(args[2:], stdout, stderr)
-	case "claude", "codex", "grok":
+	case "claude", "codex", "grok", "agy":
 		return harness.Agent(args[1])(args[2:], stdout, stderr)
 	case "fork":
 		return harness.Fork(args[2:], stdout, stderr)

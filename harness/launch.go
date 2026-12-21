@@ -73,8 +73,8 @@ func (l Launcher) Launch(agent string, args []string) int {
 		if agentRead(agent, args) {
 			return agentReadCall(sock, agent, l.Dir, args, l.Stdout, l.Stderr)
 		}
-		if agent == "claude" && headlessPrint(args) {
-			return agentCLICommand("claude", args, l.Stdout, l.Stderr)
+		if (agent == "claude" || agent == "agy") && headlessPrint(args) {
+			return agentCLICommand(agent, args, l.Stdout, l.Stderr)
 		}
 		if agent == "grok" {
 			if _, resume, _ := grokResumeFlag(args); resume {

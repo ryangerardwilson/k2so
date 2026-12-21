@@ -23,25 +23,27 @@ import (
 // on with a conversation under a new id, leaving the original as it was.
 const forkSessionFlag = "--fork-session"
 
-const forkUsage = "usage: k2so fork <session> <position>"
+const forkUsage = "usage: k2so fork <session> <position> [<agent>]"
 
 // ForkHelp is the help for k2so fork.
-const ForkHelp = `k2so fork <session> <position>
-fork a peer's agent into this pane
+const ForkHelp = `k2so fork <session> <position> [<agent>]
+fork a peer's agent into this pane, or into a named agent
 
   The address is the one tesseract resolve peer takes; super is not a fork
-  target. c3po reads the agent and Session of that peer's open Session, as
-  k2so harness peer status prints them, finds its conversation in the
-  agent's own index, and starts the same agent here, in this process, as
-  a normal harness start from the source repo: claude and grok with
-  --resume <id> --fork-session, codex with fork <id>. The fork gets a new
-  Session and worktree and leaves the source running in its own. It is
-  confined unless this pane is in the super session. It refuses inside a
-  Session, outside tmux, and for an address with no live claude, codex,
-  or grok Session. tesseract fork <session> <position> runs this.
+  target. With two arguments, k2so reads the agent and Session of that peer's
+  open Session, finds its conversation in the agent's own index, and starts
+  the same agent here, in this process, as a normal harness start from the
+  source repo: claude and grok with --resume <id> --fork-session, codex with
+  fork <id>. With a third argument (claude, codex, grok, or agy), same-agent
+  claude, codex, and grok use native fork, while cross-agent forks and agy to
+  agy read the source user and assistant turns, redact credentials and tokens,
+  and start the target agent in a new Session and worktree with that handoff
+  as its opening prompt. The fork leaves the source running in its own. It is
+  confined unless this pane is in the super session, and refuses inside a
+  Session, outside tmux, or when the source has no live conversation.
 `
 
-// Fork is k2so fork <session> <position>.
+// Fork is k2so fork <session> <position> [<agent>].
 func Fork(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && (args[0] == "help" || args[0] == "-h" || args[0] == "--help") {
 		fmt.Fprint(stdout, ForkHelp)
@@ -63,40 +65,65 @@ func Fork(args []string, stdout, stderr io.Writer) int {
 // Fork starts, in this process, the agent of the open Session at the
 // address args names, going on with its conversation under a new id in a
 // new Session: Start from the source repo, so the pane decides whether it
-// is confined.
+// is confined. With a third <agent> argument, forks into that named agent
+// (using native fork for same-agent claude/codex/grok and redacted handoff
+// for cross-agent or agy-to-agy).
 func (l Launcher) Fork(args []string) int {
-	name, position, why := forkAddress(args)
+	checkOnly, name, position, target, why := parseForkArgs(args)
 	if why != "" {
 		fmt.Fprintln(l.Stderr, "k2so fork:", why)
 		return 2
 	}
-	if tmuxPane() == "" {
+	if !checkOnly && tmuxPane() == "" {
 		fmt.Fprintln(l.Stderr, "k2so fork: this is not a tmux pane; run it in the pane the fork should open in")
 		return 1
 	}
-	src, err := l.Broker.forkSource(name, position)
+	var (
+		src forkStart
+		err error
+	)
+	if target == "" {
+		src, err = l.Broker.forkSource(name, position)
+	} else {
+		src, err = l.Broker.forkTargetSource(name, position, target)
+	}
 	if err != nil {
 		fmt.Fprintln(l.Stderr, "k2so fork:", err)
 		return 1
+	}
+	if checkOnly {
+		return 0
 	}
 	l.Dir = src.repo
 	l.prepare = src.prepare
 	return l.Start(src.agent, src.args)
 }
 
-// forkAddress reads <session> <position>, or says why not.
-func forkAddress(args []string) (string, int, string) {
-	if len(args) != 2 {
-		return "", 0, forkUsage
+// parseForkArgs reads [--check] <session> <position> [<agent>], or says why not.
+func parseForkArgs(args []string) (bool, string, int, string, string) {
+	checkOnly := false
+	if len(args) > 0 && args[0] == "--check" {
+		checkOnly = true
+		args = args[1:]
+	}
+	if (checkOnly && len(args) != 3) || (!checkOnly && len(args) != 2 && len(args) != 3) {
+		return false, "", 0, "", forkUsage
 	}
 	position, err := strconv.Atoi(args[1])
 	if err != nil || position < 1 {
-		return "", 0, fmt.Sprintf("position %q is not a positive number; %s", args[1], forkUsage)
+		return false, "", 0, "", fmt.Sprintf("position %q is not a positive number; %s", args[1], forkUsage)
 	}
 	if args[0] == superSessionName {
-		return "", 0, "super is not a fork target"
+		return false, "", 0, "", "super is not a fork target"
 	}
-	return args[0], position, ""
+	target := ""
+	if len(args) == 3 {
+		target = args[2]
+		if _, ok := Profiles()[target]; !ok {
+			return false, "", 0, "", fmt.Sprintf("unknown agent %q; expected claude, codex, grok, or agy", target)
+		}
+	}
+	return checkOnly, args[0], position, target, ""
 }
 
 // forkStart is what a fork starts: the agent, its arguments, the repo it
@@ -136,7 +163,7 @@ func (b *Broker) forkSource(name string, position int) (forkStart, error) {
 		return forkStart{}, fmt.Errorf("%s %d has no open agent session", name, position)
 	}
 	row := rows[i]
-	if _, ok := Profiles()[row.Agent]; !ok {
+	if !isForkAgent(row.Agent) {
 		return forkStart{}, fmt.Errorf("%s %d runs %q, not claude, codex, or grok", name, position, row.Agent)
 	}
 	if !answers(filepath.Join(b.Sockets, row.Session, "broker.sock")) {
@@ -153,6 +180,96 @@ func (b *Broker) forkSource(name string, position int) (forkStart, error) {
 		return forkStart{}, fmt.Errorf("%s %d: session %s has no worktree", name, position, row.Session)
 	}
 	return b.forkOf(row.Agent, found[0].Repo, found[0].Worktree)
+}
+
+func (b *Broker) forkTargetSource(name string, position int, target string) (forkStart, error) {
+	peer, err := b.desk().Resolve(name, position)
+	if err != nil {
+		return forkStart{}, fmt.Errorf("%s %d: %w", name, position, err)
+	}
+	rows, err := peerStatuses()
+	if err != nil {
+		return forkStart{}, err
+	}
+	i := slices.IndexFunc(rows, func(r PeerStatus) bool { return r.Peer == peer })
+	if i < 0 || rows[i].Session == "" {
+		return forkStart{}, fmt.Errorf("%s %d has no open agent session", name, position)
+	}
+	row := rows[i]
+	if _, ok := Profiles()[row.Agent]; !ok {
+		return forkStart{}, fmt.Errorf("%s %d runs %q, not claude, codex, grok, or agy", name, position, row.Agent)
+	}
+	if !answers(filepath.Join(b.Sockets, row.Session, "broker.sock")) {
+		return forkStart{}, fmt.Errorf("%s %d: session %s has no live %s", name, position, row.Session, row.Agent)
+	}
+	var found []struct {
+		Repo     string `json:"repo"`
+		Worktree string `json:"worktree"`
+	}
+	if err := sqlxdb.Query("SELECT repo, worktree FROM harness_session WHERE id = "+q(row.Session), &found); err != nil {
+		return forkStart{}, err
+	}
+	if len(found) == 0 || found[0].Worktree == "" {
+		return forkStart{}, fmt.Errorf("%s %d: session %s has no worktree", name, position, row.Session)
+	}
+	return b.forkTargetOf(row.Agent, target, found[0].Repo, found[0].Worktree)
+}
+
+// forkTargetOf plans how to fork sourceAgent's conversation in worktree as
+// targetAgent. Same-agent claude/codex/grok uses native fork; agy->agy and all
+// cross-agent pairs use a redacted user/assistant turn handoff prompt.
+func (b *Broker) forkTargetOf(sourceAgent, targetAgent, repo, worktree string) (forkStart, error) {
+	if sourceAgent == targetAgent && isForkAgent(sourceAgent) {
+		return b.forkOf(sourceAgent, repo, worktree)
+	}
+	turns, err := b.sourceTurns(sourceAgent, worktree)
+	if err != nil {
+		return forkStart{}, err
+	}
+	prompt, err := formatHandoff(sourceAgent, targetAgent, turns)
+	if err != nil {
+		return forkStart{}, err
+	}
+	return forkStart{
+		agent: targetAgent,
+		args:  handoffArgs(targetAgent, prompt),
+		repo:  repo,
+	}, nil
+}
+
+func (b *Broker) sourceTurns(agent, worktree string) ([]conversationTurn, error) {
+	env := withAccount(agent, b.Env)
+	switch agent {
+	case "claude":
+		config := or(envValue(env, "CLAUDE_CONFIG_DIR"), filepath.Join(b.Host.Home, ".claude"))
+		transcript, err := newestClaude(config, worktree)
+		if err != nil {
+			return nil, err
+		}
+		return readClaudeTurns(transcript)
+	case "codex":
+		codexHome := or(envValue(env, "CODEX_HOME"), filepath.Join(b.Host.Home, ".codex"))
+		_, rollout, err := newestCodexRollout(codexHome, worktree)
+		if err != nil {
+			return nil, err
+		}
+		return readCodexTurns(rollout)
+	case "grok":
+		grokDir := or(envValue(env, "GROK_HOME"), filepath.Join(b.Host.Home, ".grok"))
+		hit, err := newestGrokHitIn(grokDir, worktree)
+		if err != nil {
+			return nil, err
+		}
+		return readGrokTurns(hit.Dir)
+	case "agy":
+		_, transcript, err := newestAgy(b.Host.Home, worktree)
+		if err != nil {
+			return nil, err
+		}
+		return readAgyTurns(transcript)
+	default:
+		return nil, fmt.Errorf("unsupported source agent %q", agent)
+	}
 }
 
 // forkOf is the start that forks agent's newest conversation in worktree.
@@ -176,7 +293,8 @@ func (b *Broker) forkOf(agent, repo, worktree string) (forkStart, error) {
 		}
 		out.args = []string{"fork", id}
 	case "grok":
-		id, err := newestGrok(b.Host.Home, worktree)
+		grokDir := or(envValue(env, "GROK_HOME"), filepath.Join(b.Host.Home, ".grok"))
+		id, err := newestGrokIn(grokDir, worktree)
 		if err != nil {
 			return out, err
 		}
@@ -234,10 +352,22 @@ func copyClaudeTranscript(config, transcript, worktree string) error {
 	return os.WriteFile(dst, body, 0o600)
 }
 
+// isForkAgent reports whether agent supports native fork.
+func isForkAgent(agent string) bool {
+	return agent == "claude" || agent == "codex" || agent == "grok"
+}
+
 // newestCodex is the id of the newest Codex rollout whose session_meta
 // names a cwd in worktree.
 func newestCodex(home, worktree string) (string, error) {
-	newest, at := "", time.Time{}
+	id, _, err := newestCodexRollout(home, worktree)
+	return id, err
+}
+
+// newestCodexRollout is the id and file path of the newest Codex rollout
+// whose session_meta names a cwd in worktree.
+func newestCodexRollout(home, worktree string) (string, string, error) {
+	newest, newestPath, at := "", "", time.Time{}
 	_ = filepath.WalkDir(filepath.Join(home, "sessions"), func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || !strings.HasSuffix(d.Name(), ".jsonl") {
 			return nil
@@ -247,14 +377,14 @@ func newestCodex(home, worktree string) (string, error) {
 			return nil
 		}
 		if id, cwd := codexMeta(path); id != "" && within(worktree, cwd) {
-			newest, at = id, info.ModTime()
+			newest, newestPath, at = id, path, info.ModTime()
 		}
 		return nil
 	})
 	if newest == "" {
-		return "", fmt.Errorf("codex keeps no conversation for %s", worktree)
+		return "", "", fmt.Errorf("codex keeps no conversation for %s", worktree)
 	}
-	return newest, nil
+	return newest, newestPath, nil
 }
 
 // codexMeta is the id and cwd of a rollout's first line, its session_meta.
@@ -284,9 +414,23 @@ func codexMeta(path string) (string, string) {
 
 // newestGrok is the id of the newest Grok conversation in worktree.
 func newestGrok(home, worktree string) (string, error) {
-	hits, err := grokHits(home)
+	return newestGrokIn(filepath.Join(home, ".grok"), worktree)
+}
+
+// newestGrokIn is the id of the newest Grok conversation in worktree under grokDir.
+func newestGrokIn(grokDir, worktree string) (string, error) {
+	hit, err := newestGrokHitIn(grokDir, worktree)
 	if err != nil {
 		return "", err
+	}
+	return hit.SessionID, nil
+}
+
+// newestGrokHitIn is the newest Grok hit in worktree under grokDir.
+func newestGrokHitIn(grokDir, worktree string) (grokHit, error) {
+	hits, err := grokHitsIn(grokDir)
+	if err != nil {
+		return grokHit{}, err
 	}
 	newest := grokHit{}
 	for _, hit := range hits {
@@ -295,7 +439,7 @@ func newestGrok(home, worktree string) (string, error) {
 		}
 	}
 	if newest.SessionID == "" {
-		return "", fmt.Errorf("grok keeps no conversation for %s", worktree)
+		return grokHit{}, fmt.Errorf("grok keeps no conversation for %s", worktree)
 	}
-	return newest.SessionID, nil
+	return newest, nil
 }

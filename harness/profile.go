@@ -85,6 +85,15 @@ func Profiles() map[string]Profile {
 			TaskArgs:    []string{"-p", "{prompt}"},
 			PromptArgs:  []string{"--rules", "{prompt}"},
 		},
+		"agy": {
+			Name: "agy", Binary: "agy",
+			State:       []string{"~/.gemini/antigravity-cli", "~/.gemini/config"},
+			Locked:      []string{"~/.gemini/antigravity-cli/settings.json", "~/.gemini/config/AGENTS.md", "~/.gemini/config/skills", "~/.gemini/config/mcp_config.json", "~/.agents/skills"},
+			Credentials: []string{"GEMINI_API_KEY"},
+			Endpoints:   []string{"https://cloudcode-pa.googleapis.com"},
+			Resume:      "agy --conversation <conversation-id>",
+			TaskArgs:    []string{"-p", "{prompt}"},
+		},
 	}
 }
 

@@ -91,6 +91,7 @@ type grokMeta struct {
 type grokHit struct {
 	grokMeta
 	Path string
+	Dir  string
 }
 
 // grokResumeWorktree is the harness worktree of the Grok session args names.
@@ -167,11 +168,15 @@ func pickGrok(hits []grokHit, want grokResume) (grokHit, error) {
 }
 
 func grokHits(home string) ([]grokHit, error) {
-	old, err := grokHostHits(home)
+	return grokHitsIn(filepath.Join(home, ".grok"))
+}
+
+func grokHitsIn(grokDir string) ([]grokHit, error) {
+	old, err := grokHostHits(grokDir)
 	if err != nil {
 		return nil, err
 	}
-	cur, err := grokCLIHits(home)
+	cur, err := grokCLIHits(grokDir)
 	if err != nil {
 		return nil, err
 	}
@@ -179,8 +184,8 @@ func grokHits(home string) ([]grokHit, error) {
 }
 
 // grokHostHits reads the older agent-host index, one meta.json per session.
-func grokHostHits(home string) ([]grokHit, error) {
-	dir := filepath.Join(home, ".grok", "agent-host", "sessions")
+func grokHostHits(grokDir string) ([]grokHit, error) {
+	dir := filepath.Join(grokDir, "agent-host", "sessions")
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -190,7 +195,8 @@ func grokHostHits(home string) ([]grokHit, error) {
 	}
 	var out []grokHit
 	for _, entry := range entries {
-		body, err := os.ReadFile(filepath.Join(dir, entry.Name(), "meta.json"))
+		sessionDir := filepath.Join(dir, entry.Name())
+		body, err := os.ReadFile(filepath.Join(sessionDir, "meta.json"))
 		if err != nil {
 			continue
 		}
@@ -198,15 +204,15 @@ func grokHostHits(home string) ([]grokHit, error) {
 		if json.Unmarshal(body, &meta) != nil || meta.SessionID == "" || len(meta.Paths) == 0 {
 			continue
 		}
-		out = append(out, grokHit{grokMeta: meta, Path: filepath.Clean(meta.Paths[0])})
+		out = append(out, grokHit{grokMeta: meta, Path: filepath.Clean(meta.Paths[0]), Dir: sessionDir})
 	}
 	return out, nil
 }
 
 // grokCLIHits reads the Grok CLI index: ~/.grok/sessions/<cwd>/<id>/summary.json.
 // The resume id Grok prints lives here, not in the agent-host index.
-func grokCLIHits(home string) ([]grokHit, error) {
-	root := filepath.Join(home, ".grok", "sessions")
+func grokCLIHits(grokDir string) ([]grokHit, error) {
+	root := filepath.Join(grokDir, "sessions")
 	workspaces, err := os.ReadDir(root)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -227,11 +233,13 @@ func grokCLIHits(home string) ([]grokHit, error) {
 			if !s.IsDir() {
 				continue
 			}
-			body, err := os.ReadFile(filepath.Join(root, ws.Name(), s.Name(), "summary.json"))
+			sessionDir := filepath.Join(root, ws.Name(), s.Name())
+			body, err := os.ReadFile(filepath.Join(sessionDir, "summary.json"))
 			if err != nil {
 				continue
 			}
 			if hit, ok := grokSummaryHit(body); ok {
+				hit.Dir = sessionDir
 				out = append(out, hit)
 			}
 		}

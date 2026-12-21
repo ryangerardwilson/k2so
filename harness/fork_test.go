@@ -30,16 +30,32 @@ func forkPeer(t *testing.T, w *world, agent string, position int) *Session {
 	return s
 }
 
-// A missing or extra word, a position that is not a positive number, and
-// super are refused before anything is asked.
+// A missing or extra word, an unknown agent, a position that is not a positive
+// number, and super are refused before anything is asked.
 func TestForkAddress(t *testing.T) {
-	for _, args := range [][]string{{"abc"}, {"abc", "1", "2"}, {"abc", "x"}, {"abc", "0"}, {"super", "1"}} {
-		if _, _, why := forkAddress(args); why == "" {
+	for _, args := range [][]string{
+		{"abc"},
+		{"abc", "1", "2"},
+		{"abc", "1", "bogus"},
+		{"abc", "1", "claude", "extra"},
+		{"--check", "abc", "1"},
+		{"abc", "x"},
+		{"abc", "0"},
+		{"super", "1"},
+		{"super", "1", "claude"},
+	} {
+		if _, _, _, _, why := parseForkArgs(args); why == "" {
 			t.Fatalf("%v was allowed", args)
 		}
 	}
-	if name, position, why := forkAddress([]string{"genie", "1"}); name != "genie" || position != 1 || why != "" {
-		t.Fatalf("genie 1: %s %d %s", name, position, why)
+	if checkOnly, name, position, target, why := parseForkArgs([]string{"genie", "1"}); checkOnly || name != "genie" || position != 1 || target != "" || why != "" {
+		t.Fatalf("genie 1: %v %s %d %q %s", checkOnly, name, position, target, why)
+	}
+	if checkOnly, name, position, target, why := parseForkArgs([]string{"genie", "1", "agy"}); checkOnly || name != "genie" || position != 1 || target != "agy" || why != "" {
+		t.Fatalf("genie 1 agy: %v %s %d %q %s", checkOnly, name, position, target, why)
+	}
+	if checkOnly, name, position, target, why := parseForkArgs([]string{"--check", "genie", "1", "claude"}); !checkOnly || name != "genie" || position != 1 || target != "claude" || why != "" {
+		t.Fatalf("--check genie 1 claude: %v %s %d %q %s", checkOnly, name, position, target, why)
 	}
 }
 

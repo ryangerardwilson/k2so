@@ -1,0 +1,466 @@
+package harness
+
+import (
+	"bufio"
+	"bytes"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+type memKeyring struct {
+	items map[string][]byte
+}
+
+func (m *memKeyring) Get(service, user string) ([]byte, bool, error) {
+	v, ok := m.items[service+"\x00"+user]
+	return v, ok, nil
+}
+
+func (m *memKeyring) Set(service, user string, secret []byte) error {
+	if m.items == nil {
+		m.items = map[string][]byte{}
+	}
+	m.items[service+"\x00"+user] = append([]byte(nil), secret...)
+	return nil
+}
+
+func writeAgyDB(t *testing.T, home, id, workspace, parent, modified string) {
+	t.Helper()
+	root := agyStateDir(home)
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	db := filepath.Join(root, "conversation_summaries.db")
+	sql := `CREATE TABLE IF NOT EXISTS conversation_summaries (
+		conversation_id TEXT PRIMARY KEY,
+		workspace_uris TEXT NOT NULL,
+		last_modified_time TEXT NOT NULL,
+		parent_conversation_id TEXT NOT NULL DEFAULT ''
+	);
+	INSERT OR REPLACE INTO conversation_summaries(conversation_id, workspace_uris, last_modified_time, parent_conversation_id)
+	VALUES (` + q(id) + `, ` + q(`["file://`+workspace+`"]`) + `, ` + q(modified) + `, ` + q(parent) + `);`
+	cmd := exec.Command("sqlite3", db, sql)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("sqlite3 %v: %s", err, out)
+	}
+}
+
+func writeAgyTranscript(t *testing.T, home, id, name, body string) {
+	t.Helper()
+	path := filepath.Join(agyStateDir(home), "brain", id, ".system_generated", "logs", name)
+	writeFile(t, path, body)
+}
+
+func dbusCallFrame(serial uint32, dest, path, iface, member, sig string, body []byte) []byte {
+	var fields dbusWriter
+	fields.headerStr(1, path)
+	fields.headerStr(2, iface)
+	fields.headerStr(3, member)
+	fields.headerStr(6, dest)
+	if sig != "" {
+		fields.headerSig(8, sig)
+	}
+	return encodeDBusFrame(1, serial, fields.buf, body)
+}
+
+func dialKeyringTestClient(t *testing.T, sock string) (net.Conn, *bufio.Reader) {
+	t.Helper()
+	conn, err := net.Dial("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	br := bufio.NewReader(conn)
+	if _, err := conn.Write([]byte("\x00AUTH\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	if line, err := br.ReadString('\n'); err != nil || !strings.HasPrefix(line, "REJECTED") {
+		t.Fatalf("AUTH reply %q %v", line, err)
+	}
+	if _, err := conn.Write([]byte("AUTH EXTERNAL 30\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	if line, err := br.ReadString('\n'); err != nil || !strings.HasPrefix(line, "OK ") {
+		t.Fatalf("AUTH EXTERNAL reply %q %v", line, err)
+	}
+	if _, err := conn.Write([]byte("NEGOTIATE_UNIX_FD\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := br.ReadString('\n'); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Write([]byte("BEGIN\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	return conn, br
+}
+
+func encodeStringMap(m map[string]string) []byte {
+	var entries dbusWriter
+	for k, v := range m {
+		entries.align(8)
+		entries.str(k)
+		entries.str(v)
+	}
+	var out dbusWriter
+	out.u32(uint32(len(entries.buf)))
+	out.align(8)
+	out.buf = append(out.buf, entries.buf...)
+	return out.buf
+}
+
+func writeStringMap(w *dbusWriter, m map[string]string) {
+	lenPos := len(w.buf)
+	w.u32(0)
+	lenPos = len(w.buf) - 4
+	w.align(8)
+	start := len(w.buf)
+	for k, v := range m {
+		w.align(8)
+		w.str(k)
+		w.str(v)
+	}
+	n := uint32(len(w.buf) - start)
+	w.buf[lenPos] = byte(n)
+	w.buf[lenPos+1] = byte(n >> 8)
+	w.buf[lenPos+2] = byte(n >> 16)
+	w.buf[lenPos+3] = byte(n >> 24)
+}
+
+func encodeCreateItemBody(attrs map[string]string, secret []byte) []byte {
+	var body dbusWriter
+	body.u32(0)
+	body.align(8)
+	start := len(body.buf)
+	body.align(8)
+	body.str("org.freedesktop.Secret.Item.Label")
+	body.sig("s")
+	body.str("antigravity")
+	body.align(8)
+	body.str("org.freedesktop.Secret.Item.Attributes")
+	body.sig("a{ss}")
+	writeStringMap(&body, attrs)
+	n := uint32(len(body.buf) - start)
+	body.buf[0] = byte(n)
+	body.buf[1] = byte(n >> 8)
+	body.buf[2] = byte(n >> 16)
+	body.buf[3] = byte(n >> 24)
+	body.align(8)
+	body.str(secretSessionPath)
+	body.byteArray(nil)
+	body.byteArray(secret)
+	body.str("text/plain")
+	body.u32(1)
+	return body.buf
+}
+
+func mustDBusReply(t *testing.T, conn net.Conn, br *bufio.Reader, frame []byte, wantType uint8, label string) dbusMsg {
+	t.Helper()
+	if _, err := conn.Write(frame); err != nil {
+		t.Fatalf("%s write: %v", label, err)
+	}
+	reply, err := readDBusMsg(br)
+	if err != nil || reply.msgType != wantType {
+		t.Fatalf("%s: got type=%d err=%v, want %d", label, reply.msgType, err, wantType)
+	}
+	return reply
+}
+
+func TestKeyringProxyScopesToAntigravityOnly(t *testing.T) {
+	backend := &memKeyring{items: map[string][]byte{
+		agyKeyringService + "\x00" + agyKeyringUser: []byte("dummy-oauth-payload"),
+		"chrome\x00operator":                        []byte("other-secret"),
+	}}
+	sock := filepath.Join(t.TempDir(), "keyring.sock")
+	l, err := startKeyringProxy(sock, backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+
+	conn, br := dialKeyringTestClient(t, sock)
+
+	mustDBusReply(t, conn, br, dbusCallFrame(1, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "Hello", "", nil), 2, "Hello")
+
+	reply := mustDBusReply(t, conn, br, dbusCallFrame(2, "org.freedesktop.secrets", secretCollectionPath, "org.freedesktop.Secret.Collection", "SearchItems", "a{ss}", encodeStringMap(map[string]string{"service": "gemini", "username": "antigravity"})), 2, "SearchItems(agy)")
+	dr := &dbusReader{buf: reply.body}
+	if items, ok := dr.stringArray(); !ok || !slices.Equal(items, []string{secretItemPath}) {
+		t.Fatalf("SearchItems(agy) items = %v", items)
+	}
+
+	var gsBody dbusWriter
+	gsBody.str(secretSessionPath)
+	reply = mustDBusReply(t, conn, br, dbusCallFrame(3, "org.freedesktop.secrets", secretItemPath, "org.freedesktop.Secret.Item", "GetSecret", "o", gsBody.buf), 2, "GetSecret")
+	if !bytes.Contains(reply.body, []byte("dummy-oauth-payload")) {
+		t.Fatalf("GetSecret missing payload")
+	}
+
+	mustDBusReply(t, conn, br, dbusCallFrame(4, "org.freedesktop.secrets", secretCollectionPath, "org.freedesktop.Secret.Collection", "CreateItem", "a{sv}(oayays)b", encodeCreateItemBody(map[string]string{"service": "gemini", "username": "antigravity"}, []byte("refreshed-payload"))), 2, "CreateItem(agy)")
+	if got := string(backend.items[agyKeyringService+"\x00"+agyKeyringUser]); got != "refreshed-payload" {
+		t.Fatalf("backend updated = %q", got)
+	}
+
+	mustDBusReply(t, conn, br, dbusCallFrame(5, "org.freedesktop.secrets", secretCollectionPath, "org.freedesktop.Secret.Collection", "SearchItems", "a{ss}", encodeStringMap(map[string]string{"service": "chrome", "username": "operator"})), 3, "SearchItems(chrome)")
+	mustDBusReply(t, conn, br, dbusCallFrame(6, "org.freedesktop.secrets", secretCollectionPath, "org.freedesktop.Secret.Collection", "CreateItem", "a{sv}(oayays)b", encodeCreateItemBody(map[string]string{"service": "ssh", "username": "id"}, []byte("x"))), 3, "CreateItem(ssh)")
+	mustDBusReply(t, conn, br, dbusCallFrame(7, "org.freedesktop.secrets", secretItemPath, "org.freedesktop.Secret.Item", "Delete", "", nil), 3, "Delete")
+	mustDBusReply(t, conn, br, dbusCallFrame(8, "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "StartUnit", "", nil), 3, "systemd1")
+}
+
+func TestAgyConfinedSessionGetsScopedKeyringAndHidesHostBus(t *testing.T) {
+	needLandlock(t)
+	w := newWorld(t)
+	w.broker.Keyring = &memKeyring{items: map[string][]byte{
+		agyKeyringService + "\x00" + agyKeyringUser: []byte("dummy-agy-token"),
+	}}
+	hostBus := filepath.Join(w.run, "bus")
+	listenAt(t, hostBus)
+	p, ok := w.broker.Config.Profile("agy", w.home)
+	if !ok {
+		t.Fatal("agy profile missing")
+	}
+	s, err := w.broker.open(openSpec{Profile: p, Repo: w.repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.broker.listen(s); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { w.broker.stop(s) })
+	if s.KeyringSocket == "" {
+		t.Fatal("agy Session has no KeyringSocket")
+	}
+	if out, code := w.inside(s, s.Worktree, w.broker.Self, "dial", hostBus); code == 0 {
+		t.Fatalf("agy Session reached host bus: %s", out)
+	}
+	if out, code := w.inside(s, s.Worktree, w.broker.Self, "dial", s.KeyringSocket); code != 0 {
+		t.Fatalf("agy Session could not reach keyring proxy: %s", out)
+	}
+	out, code := w.inside(s, s.Worktree, "env")
+	if code != 0 || !strings.Contains(out, "DBUS_SESSION_BUS_ADDRESS=unix:path="+s.KeyringSocket) {
+		t.Fatalf("agy env missing keyring proxy: %d %s", code, out)
+	}
+}
+
+func TestForkStillRefusesAgy(t *testing.T) {
+	w := newWorld(t)
+	src := forkPeer(t, w, "agy", 1)
+	writeAgyDB(t, w.home, "agy-1", src.Worktree, "", "2026-12-22 01:00:00+00:00")
+	writeAgyTranscript(t, w.home, "agy-1", "transcript.jsonl", `{"type":"USER_INPUT","content":"hello"}`+"\n")
+	if _, err := w.broker.forkSource("abc", 1); err == nil || !strings.Contains(err.Error(), "not claude, codex, or grok") {
+		t.Fatalf("fork allowed agy: %v", err)
+	}
+}
+
+func TestForkSameAgentUsesNativeForkAndAgyUsesHandoff(t *testing.T) {
+	w := newWorld(t)
+
+	cSrc := forkPeer(t, w, "claude", 1)
+	cProj := claudeProject(filepath.Join(w.home, ".claude"), cSrc.Worktree)
+	writeFile(t, filepath.Join(cProj, "c-1.jsonl"), `{"type":"user","message":{"content":"fix bug"}}`+"\n")
+	got, err := w.broker.forkTargetSource("abc", 1, "claude")
+	if err != nil || got.agent != "claude" || !slices.Equal(got.args, []string{"--resume", "c-1", "--fork-session"}) || got.prepare == nil {
+		t.Fatalf("claude->claude: %+v %v", got, err)
+	}
+
+	xSrc := forkPeer(t, w, "codex", 2)
+	writeFile(t, filepath.Join(w.home, ".codex", "sessions", "2026", "12", "22", "rollout-1.jsonl"),
+		`{"type":"session_meta","payload":{"id":"x-1","cwd":"`+xSrc.Worktree+`"}}`+"\n")
+	got, err = w.broker.forkTargetSource("abc", 2, "codex")
+	if err != nil || got.agent != "codex" || !slices.Equal(got.args, []string{"fork", "x-1"}) {
+		t.Fatalf("codex->codex: %+v %v", got, err)
+	}
+
+	gSrc := forkPeer(t, w, "grok", 3)
+	writeFile(t, filepath.Join(w.home, ".grok", "sessions", "ws", "g-1", "summary.json"),
+		`{"info":{"id":"g-1","cwd":"`+gSrc.Worktree+`"},"updated_at":"2026-12-22T01:00:00Z"}`)
+	got, err = w.broker.forkTargetSource("abc", 3, "grok")
+	if err != nil || got.agent != "grok" || !slices.Equal(got.args, []string{"--resume", "g-1", "--fork-session"}) {
+		t.Fatalf("grok->grok: %+v %v", got, err)
+	}
+
+	aSrc := forkPeer(t, w, "agy", 4)
+	writeAgyDB(t, w.home, "sub-1", aSrc.Worktree, "agy-1", "2026-12-22 02:00:00+00:00")
+	writeAgyDB(t, w.home, "agy-1", aSrc.Worktree, "", "2026-12-22 01:00:00+00:00")
+	writeAgyTranscript(t, w.home, "agy-1", "transcript_full.jsonl",
+		`{"type":"USER_INPUT","content":"ship the feature"}`+"\n"+
+			`{"type":"PLANNER_RESPONSE","thinking":"hidden thoughts","tool_calls":[{"name":"run"}],"content":"I updated the parser."}`+"\n"+
+			`{"type":"GENERIC","content":"secret tool stdout"}`+"\n")
+	got, err = w.broker.forkTargetSource("abc", 4, "agy")
+	if err != nil || got.agent != "agy" || len(got.args) != 2 || got.args[0] != "--prompt-interactive" {
+		t.Fatalf("agy->agy: %+v %v", got, err)
+	}
+	assertHandoff(t, got.args[1], []string{"ship the feature", "I updated the parser."}, []string{"--conversation", "--resume", "agy-1", "hidden thoughts", "secret tool stdout"})
+}
+
+func assertHandoff(t *testing.T, prompt string, want, forbid []string) {
+	t.Helper()
+	for _, w := range want {
+		if !strings.Contains(prompt, w) {
+			t.Fatalf("handoff missing %q: %s", w, prompt)
+		}
+	}
+	for _, f := range forbid {
+		if strings.Contains(prompt, f) {
+			t.Fatalf("handoff leaked %q: %s", f, prompt)
+		}
+	}
+}
+
+func TestForkCrossAgentClaudeAndCodex(t *testing.T) {
+	w := newWorld(t)
+	fakePat := "ghp_" + strings.Repeat("A", 36)
+	fakeBearer := "Bearer " + strings.Repeat("b", 24)
+	fakeAssign := "DEMO_API_KEY=" + strings.Repeat("c", 16)
+
+	cSrc := forkPeer(t, w, "claude", 1)
+	cProj := claudeProject(filepath.Join(w.home, ".claude"), cSrc.Worktree)
+	writeFile(t, filepath.Join(cProj, "claude-id-99.jsonl"), strings.Join([]string{
+		`{"type":"user","message":{"content":[{"type":"text","text":"Check auth with ` + fakePat + `"},{"type":"tool_result","text":"raw tool secret"}]}}`,
+		`{"type":"assistant","message":{"content":[{"type":"thinking","text":"internal"},{"type":"text","text":"Checked it with ` + fakeBearer + `"}]}}`,
+	}, "\n")+"\n")
+	got, err := w.broker.forkTargetSource("abc", 1, "agy")
+	if err != nil || got.agent != "agy" || len(got.args) != 2 || got.args[0] != "--prompt-interactive" {
+		t.Fatalf("claude->agy: %+v %v", got, err)
+	}
+	assertHandoff(t, got.args[1], []string{"Check auth with [REDACTED]", "Bearer [REDACTED]"}, []string{"claude-id-99", fakePat, strings.Repeat("b", 24), "raw tool secret", "internal"})
+
+	xSrc := forkPeer(t, w, "codex", 2)
+	writeFile(t, filepath.Join(w.home, ".codex", "sessions", "2026", "12", "22", "rollout-2.jsonl"), strings.Join([]string{
+		`{"type":"session_meta","payload":{"id":"codex-id-88","cwd":"` + xSrc.Worktree + `"}}`,
+		`{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md instructions for /tmp"}]}}`,
+		`{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Refactor login and avoid ` + fakeAssign + `"}]}}`,
+		`{"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Refactored login handler."}]}}`,
+	}, "\n")+"\n")
+	got, err = w.broker.forkTargetSource("abc", 2, "grok")
+	if err != nil || got.agent != "grok" || len(got.args) != 2 || got.args[0] != "--" {
+		t.Fatalf("codex->grok: %+v %v", got, err)
+	}
+	assertHandoff(t, got.args[1], []string{"DEMO_API_KEY=[REDACTED]", "Refactored login handler."}, []string{"codex-id-88", "AGENTS.md", strings.Repeat("c", 16)})
+}
+
+func TestForkCrossAgentGrokAndAgy(t *testing.T) {
+	w := newWorld(t)
+
+	gSrc := forkPeer(t, w, "grok", 3)
+	gDir := filepath.Join(w.home, ".grok", "sessions", "ws", "grok-id-77")
+	writeFile(t, filepath.Join(gDir, "summary.json"),
+		`{"info":{"id":"grok-id-77","cwd":"`+gSrc.Worktree+`"},"updated_at":"2026-12-22T01:00:00Z"}`)
+	writeFile(t, filepath.Join(gDir, "chat_history.jsonl"), strings.Join([]string{
+		`{"type":"system","content":"system prompt"}`,
+		`{"type":"user","synthetic_reason":"hook","content":[{"type":"text","text":"synthetic"}]}`,
+		`{"type":"user","content":[{"type":"text","text":"Add endpoint tests"}]}`,
+		`{"type":"reasoning","encrypted_content":"abc"}`,
+		`{"type":"assistant","content":"Added unit tests for /health."}`,
+	}, "\n")+"\n")
+	got, err := w.broker.forkTargetSource("abc", 3, "claude")
+	if err != nil || got.agent != "claude" || len(got.args) != 2 || got.args[0] != "--" {
+		t.Fatalf("grok->claude: %+v %v", got, err)
+	}
+	assertHandoff(t, got.args[1], []string{"Add endpoint tests", "Added unit tests for /health."}, []string{"grok-id-77", "system prompt", "synthetic"})
+
+	aSrc := forkPeer(t, w, "agy", 4)
+	writeAgyDB(t, w.home, "agy-id-66", aSrc.Worktree, "", "2026-12-22 01:00:00+00:00")
+	writeAgyTranscript(t, w.home, "agy-id-66", "transcript.jsonl",
+		`{"type":"USER_INPUT","content":"Audit https://bob:supersecretpass@example.com/api"}`+"\n"+
+			`{"type":"PLANNER_RESPONSE","content":"Audit complete."}`+"\n")
+	got, err = w.broker.forkTargetSource("abc", 4, "codex")
+	if err != nil || got.agent != "codex" || len(got.args) != 2 || got.args[0] != "--" {
+		t.Fatalf("agy->codex: %+v %v", got, err)
+	}
+	assertHandoff(t, got.args[1], []string{"https://[REDACTED]@example.com/api", "Audit complete."}, []string{"supersecretpass", "agy-id-66"})
+}
+
+func TestForkNamedAgentLaunchesTargetInNewWorktree(t *testing.T) {
+	needLandlock(t)
+	w := newWorld(t)
+	w.broker.Keyring = &memKeyring{items: map[string][]byte{
+		agyKeyringService + "\x00" + agyKeyringUser: []byte("dummy-token"),
+	}}
+	bin := filepath.Join(t.TempDir(), "agy")
+	writeFile(t, bin, "#!/bin/sh\necho \"arg1=$1 arg2=$2 pwd=$(pwd -P) dbus=$DBUS_SESSION_BUS_ADDRESS\"\n")
+	if err := os.Chmod(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	w.broker.Config.Agents["agy"] = agentConfig{Binary: bin}
+
+	cSrc := forkPeer(t, w, "claude", 1)
+	cProj := claudeProject(filepath.Join(w.home, ".claude"), cSrc.Worktree)
+	writeFile(t, filepath.Join(cProj, "c-9.jsonl"), `{"type":"user","message":{"content":"carry this task forward"}}`+"\n")
+
+	w.inPane("abc", "work")
+	peer2 := openTestPeer(t)
+	w.desk.panes = map[string]string{"%5": peer2}
+
+	var out, errb bytes.Buffer
+	l := Launcher{Broker: w.broker, Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb}
+	if code := l.Fork([]string{"abc", "1", "agy"}); code != 0 {
+		t.Fatalf("fork exited %d: out=%s err=%s", code, out.String(), errb.String())
+	}
+	var rows []struct {
+		Agent    string `json:"agent"`
+		Worktree string `json:"worktree"`
+	}
+	if err := sqlxQuery("SELECT agent, worktree FROM harness_session WHERE id <> "+q(cSrc.ID), &rows); err != nil || len(rows) != 1 || rows[0].Agent != "agy" || rows[0].Worktree == cSrc.Worktree {
+		t.Fatalf("new session rows %+v %v", rows, err)
+	}
+	wt, _ := filepath.EvalSymlinks(rows[0].Worktree)
+	if !strings.Contains(out.String(), "arg1=--prompt-interactive") || !strings.Contains(out.String(), "carry this task forward") || !strings.Contains(out.String(), "pwd="+wt) || !strings.Contains(out.String(), "dbus=unix:path=") {
+		t.Fatalf("agy launch output unexpected: %q", out.String())
+	}
+}
+
+func TestForkCheckAndRefusals(t *testing.T) {
+	w := newWorld(t)
+	cSrc := forkPeer(t, w, "claude", 1)
+	cProj := claudeProject(filepath.Join(w.home, ".claude"), cSrc.Worktree)
+	writeFile(t, filepath.Join(cProj, "c-1.jsonl"), `{"type":"user","message":{"content":"hello"}}`+"\n")
+
+	t.Setenv("TMUX", "")
+	var out, errb bytes.Buffer
+	l := Launcher{Broker: w.broker, Stdout: &out, Stderr: &errb}
+	if code := l.Fork([]string{"--check", "abc", "1", "agy"}); code != 0 {
+		t.Fatalf("--check failed: %d %s", code, errb.String())
+	}
+	if n, _ := countWhere("harness_session", "id <> "+q(cSrc.ID)); n != 0 {
+		t.Fatalf("--check opened %d sessions", n)
+	}
+
+	for _, args := range [][]string{
+		{"--check", "abc", "1"},
+		{"abc", "1", "bogus"},
+		{"super", "1", "claude"},
+		{"abc", "0", "claude"},
+		{"abc", "1", "agy"},
+	} {
+		errb.Reset()
+		if code := l.Fork(args); code == 0 {
+			t.Fatalf("%v was allowed", args)
+		}
+	}
+
+	forkPeer(t, w, "codex", 2)
+	errb.Reset()
+	if code := l.Fork([]string{"--check", "abc", "2", "claude"}); code == 0 {
+		t.Fatal("source with no conversation passed --check")
+	}
+
+	// Source with transcript file containing no usable user/assistant turns is refused for handoff.
+	cEmpty := forkPeer(t, w, "claude", 3)
+	cEmptyProj := claudeProject(filepath.Join(w.home, ".claude"), cEmpty.Worktree)
+	writeFile(t, filepath.Join(cEmptyProj, "c-empty.jsonl"), `{"type":"user","message":{"content":[{"type":"tool_result","text":"only tool output"}]}}`+"\n")
+	errb.Reset()
+	if code := l.Fork([]string{"--check", "abc", "3", "agy"}); code == 0 {
+		t.Fatal("source with no usable turns passed --check")
+	}
+
+	t.Setenv("C3PO_SESSION", "s1")
+	errb.Reset()
+	if code := Fork([]string{"--check", "abc", "1", "claude"}, &out, &errb); code == 0 {
+		t.Fatal("Fork allowed inside C3PO_SESSION")
+	}
+}

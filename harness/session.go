@@ -31,8 +31,9 @@ type Session struct {
 	BaseBranch string
 	Scratch    string
 	Build      string
-	Pane       string
-	Socket     string
+	Pane          string
+	Socket        string
+	KeyringSocket string
 	Depth      int
 	// RequestedBy is the Session that asked the broker for this one on
 	// another repo with k2so harness task.

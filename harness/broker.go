@@ -42,9 +42,13 @@ type Broker struct {
 	// Desk is how the broker asks tesseract about panes; nil is the
 	// tesseract on the operator's PATH.
 	Desk Desk
+	// Keyring serves the scoped Antigravity keyring item for confined agy
+	// Sessions; nil uses secret-tool with the broker environment.
+	Keyring KeyringBackend
 
-	mu        sync.Mutex // one write at a time
-	listeners map[string]net.Listener
+	mu               sync.Mutex // one write at a time
+	listeners        map[string]net.Listener
+	keyringListeners map[string]net.Listener
 }
 
 // listen starts serving the Session's socket.
@@ -54,11 +58,27 @@ func (b *Broker) listen(s *Session) error {
 	if err != nil {
 		return err
 	}
+	var kl net.Listener
+	if !s.Unconfined && s.profile.Name == "agy" {
+		ksock := filepath.Join(filepath.Dir(s.Socket), "keyring.sock")
+		kl, err = startKeyringProxy(ksock, b.keyringBackend())
+		if err != nil {
+			_ = l.Close()
+			return err
+		}
+		s.KeyringSocket = ksock
+	}
 	b.mu.Lock()
 	if b.listeners == nil {
 		b.listeners = map[string]net.Listener{}
 	}
 	b.listeners[s.ID] = l
+	if kl != nil {
+		if b.keyringListeners == nil {
+			b.keyringListeners = map[string]net.Listener{}
+		}
+		b.keyringListeners[s.ID] = kl
+	}
 	b.mu.Unlock()
 	go func() { _ = brokerwire.Serve(l, b.handler(s)) }()
 	return nil
@@ -68,9 +88,14 @@ func (b *Broker) stop(s *Session) {
 	b.mu.Lock()
 	l := b.listeners[s.ID]
 	delete(b.listeners, s.ID)
+	kl := b.keyringListeners[s.ID]
+	delete(b.keyringListeners, s.ID)
 	b.mu.Unlock()
 	if l != nil {
 		_ = l.Close()
+	}
+	if kl != nil {
+		_ = kl.Close()
 	}
 	_ = os.RemoveAll(filepath.Dir(s.Socket))
 }
