@@ -184,7 +184,7 @@ func (b *Broker) runAgent(s *Session, dir string, args []string, stdin io.Reader
 		fmt.Fprintln(stderr, "c3po: credentials:", err)
 		return 1
 	}
-	argv := append(append([]string{bin}, withPrompt(s.profile.PromptArgs, agentPrompt)...), confinedArgs(s.profile.Name, args)...)
+	argv := append(append([]string{bin}, withPrompt(s.profile.PromptArgs, b.promptWithMemory(agentPrompt, s.Repo))...), confinedArgs(s.profile.Name, args)...)
 	cmd, err := b.confined(s, dir, env, argv)
 	if err != nil {
 		fmt.Fprintln(stderr, "c3po:", err)

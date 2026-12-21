@@ -168,7 +168,7 @@ func (b *Broker) runUnconfined(s *Session, dir string, args []string, stdin io.R
 		fmt.Fprintln(stderr, "c3po:", err)
 		return 127
 	}
-	cmd := exec.Command(bin, append(withPrompt(s.profile.PromptArgs, superSessionPrompt), args...)...)
+	cmd := exec.Command(bin, append(withPrompt(s.profile.PromptArgs, b.promptWithMemory(superSessionPrompt, dir)), args...)...)
 	cmd.Dir, cmd.Env = dir, env
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
 	return runForeground(cmd, stderr)
