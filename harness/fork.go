@@ -29,8 +29,8 @@ const forkUsage = "usage: k2so fork <session> <position> [<agent>]"
 const ForkHelp = `k2so fork <session> <position> [<agent>]
 fork a peer's agent into this pane, or into a named agent
 
-  The address is the one tesseract resolve peer takes; super is not a fork
-  target. With two arguments, k2so reads the agent and Session of that peer's
+  The address is the one tesseract resolve peer takes, including super.
+  With two arguments, k2so reads the agent and Session of that peer's
   open Session, finds its conversation in the agent's own index, and starts
   the same agent here, in this process, as a normal harness start from the
   source repo: claude and grok with --resume <id> --fork-session, codex with
@@ -112,9 +112,6 @@ func parseForkArgs(args []string) (bool, string, int, string, string) {
 	position, err := strconv.Atoi(args[1])
 	if err != nil || position < 1 {
 		return false, "", 0, "", fmt.Sprintf("position %q is not a positive number; %s", args[1], forkUsage)
-	}
-	if args[0] == superSessionName {
-		return false, "", 0, "", "super is not a fork target"
 	}
 	target := ""
 	if len(args) == 3 {

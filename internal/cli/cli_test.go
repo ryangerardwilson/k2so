@@ -11,7 +11,7 @@ func TestVersionPrintsTheRelease(t *testing.T) {
 	if code := Run([]string{"k2so", "version"}, &out, &errb); code != 0 {
 		t.Fatalf("exit %d %s", code, errb.String())
 	}
-	if strings.TrimSpace(out.String()) != "2.3.0" {
+	if strings.TrimSpace(out.String()) != "2.3.1" {
 		t.Fatalf("version %q", out.String())
 	}
 }

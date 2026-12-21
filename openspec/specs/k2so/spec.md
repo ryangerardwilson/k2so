@@ -147,7 +147,7 @@ Inside any confined Session, the `agy` shim SHALL keep running `k2so harness agy
 
 `k2so fork <session> <position>` SHALL remain the two-argument same-agent this-pane fork for `claude`, `codex`, and `grok`.
 
-`k2so fork <session> <position> <agent>` (and its internal validation mode `k2so fork --check <session> <position> <agent>`) SHALL accept only `claude`, `grok`, `agy`, or `codex` as `<agent>`. It SHALL refuse, exiting non-zero and creating no Session or worktree: a missing or extra argument, a non-positive position, an unknown agent, `super` as `<session>`, running inside a harness Session (`C3PO_SESSION` set), running outside tmux (unless `--check` is set), an address with no live `claude`, `grok`, `agy`, or `codex` Session, a source worktree with no conversation, and (for handoff) a source conversation with no usable user or assistant turns.
+`k2so fork <session> <position> <agent>` (and its internal validation mode `k2so fork --check <session> <position> <agent>`) SHALL accept only `claude`, `grok`, `agy`, or `codex` as `<agent>`. It SHALL refuse, exiting non-zero and creating no Session or worktree: a missing or extra argument, a non-positive position, an unknown agent, running inside a harness Session (`C3PO_SESSION` set), running outside tmux (unless `--check` is set), an address with no live `claude`, `grok`, `agy`, or `codex` Session, a source worktree with no conversation, and (for handoff) a source conversation with no usable user or assistant turns. The session `super` SHALL be a valid source.
 
 When `--check` is set and the source is valid, `k2so fork` SHALL exit 0 without opening a Session, creating a worktree, or starting an agent.
 

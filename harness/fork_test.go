@@ -41,8 +41,6 @@ func TestForkAddress(t *testing.T) {
 		{"--check", "abc", "1"},
 		{"abc", "x"},
 		{"abc", "0"},
-		{"super", "1"},
-		{"super", "1", "claude"},
 	} {
 		if _, _, _, _, why := parseForkArgs(args); why == "" {
 			t.Fatalf("%v was allowed", args)
@@ -50,6 +48,9 @@ func TestForkAddress(t *testing.T) {
 	}
 	if checkOnly, name, position, target, why := parseForkArgs([]string{"genie", "1"}); checkOnly || name != "genie" || position != 1 || target != "" || why != "" {
 		t.Fatalf("genie 1: %v %s %d %q %s", checkOnly, name, position, target, why)
+	}
+	if checkOnly, name, position, target, why := parseForkArgs([]string{"super", "1", "agy"}); checkOnly || name != "super" || position != 1 || target != "agy" || why != "" {
+		t.Fatalf("super 1 agy: %v %s %d %q %s", checkOnly, name, position, target, why)
 	}
 	if checkOnly, name, position, target, why := parseForkArgs([]string{"genie", "1", "agy"}); checkOnly || name != "genie" || position != 1 || target != "agy" || why != "" {
 		t.Fatalf("genie 1 agy: %v %s %d %q %s", checkOnly, name, position, target, why)
