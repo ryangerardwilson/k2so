@@ -167,7 +167,7 @@ func (b *Broker) open(o openSpec) (*Session, error) {
 
 // brokeredTools are the programs whose shim in a Session's bin runs c3po
 // harness <name>, which asks the broker.
-var brokeredTools = append([]string{"tesseract", "gh", "nebula", "aws"}, containerCLIs...)
+var brokeredTools = append([]string{"tesseract", "gh", "nebula", "aws", "agy"}, containerCLIs...)
 
 // writeSessionShims writes a Session's bin: a shim for each brokered tool,
 // the path file, and the agent shims.

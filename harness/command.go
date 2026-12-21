@@ -228,6 +228,17 @@ the launcher's broker, from inside a Session, and its setup outside
     from the Session. The broker does not judge the command: every
     subcommand, flag, and path runs, and the Step is reversible. Outside a
     Session this execs the real aws
+  k2so harness agy <args...>
+    what the agy shim in a Session runs. Inside a Session the broker runs
+    the operator's agy outside the sandbox with the operator's environment,
+    home, and keyring, so Antigravity can load the login the operator
+    already created, and returns its output and exit status. The session
+    bus stays hidden from the Session. The broker does not judge the
+    arguments. The run is in the request directory when that directory is
+    the Session's worktree, scratch, or build directory, and in the
+    worktree otherwise, for at most two hours. A headless claude start
+    from inside a Session runs the same way. Outside a Session this execs
+    the real agy
   k2so harness docker|podman|supabase <args...>
     what the docker, podman, and supabase shims in a Session run. Inside a
     Session the broker runs the operator's program outside the sandbox
@@ -339,6 +350,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return awsCommand(args[1:], stdout, stderr)
 	case "docker", "podman", "supabase":
 		return containerCommand(args[0], args[1:], stdout, stderr)
+	case "agy":
+		return agentCLICommand("agy", args[1:], stdout, stderr)
 	case "launcher":
 		return launcherCommand(args[1:], stdout, stderr)
 	}

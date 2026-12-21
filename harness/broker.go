@@ -119,6 +119,8 @@ func (b *Broker) handler(s *Session) brokerwire.Handler {
 			return b.aws(s, req, stdout, stderr)
 		case "container":
 			return b.container(s, req, stdout, stderr)
+		case "agentcli":
+			return b.agentCLI(s, req, stdout, stderr)
 		case "agentread":
 			return b.agentReadOp(s, req, stdout, stderr)
 		case "passmap":
