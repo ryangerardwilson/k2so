@@ -111,6 +111,51 @@ func isCodexBoilerplate(text string) bool {
 		strings.HasPrefix(trimmed, "<INSTRUCTIONS>")
 }
 
+// grokHostTranscript is the Grok Build transcript for a resumed session id.
+// Super sessions store the conversation here, not under the harness worktree.
+func grokHostTranscript(home, id string) (string, error) {
+	if id == "" {
+		return "", fmt.Errorf("grok resume id is empty")
+	}
+	matches, err := filepath.Glob(filepath.Join(home, ".grok", "agent-host", "projects", "*", "agent-transcripts", id, id+".jsonl"))
+	if err != nil {
+		return "", err
+	}
+	if len(matches) == 0 {
+		return "", fmt.Errorf("grok keeps no transcript for %s", id)
+	}
+	return matches[0], nil
+}
+
+func readGrokHostTurns(path string) ([]conversationTurn, error) {
+	var turns []conversationTurn
+	err := readJSONLLines(path, func(line []byte) {
+		var rec struct {
+			Role    string `json:"role"`
+			Message struct {
+				Content json.RawMessage `json:"content"`
+			} `json:"message"`
+		}
+		if json.Unmarshal(line, &rec) != nil {
+			return
+		}
+		if rec.Role != "user" && rec.Role != "assistant" {
+			return
+		}
+		text := extractTextBlocks(rec.Message.Content, "text")
+		if text != "" {
+			turns = append(turns, conversationTurn{Role: rec.Role, Text: text})
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(turns) == 0 {
+		return nil, fmt.Errorf("grok transcript %s has no user or assistant turns", path)
+	}
+	return turns, nil
+}
+
 func readGrokTurns(sessionDir string) ([]conversationTurn, error) {
 	if sessionDir == "" {
 		return nil, fmt.Errorf("grok session has no transcript directory")

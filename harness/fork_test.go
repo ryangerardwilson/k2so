@@ -162,11 +162,11 @@ func TestClaudeAndCodexForkArguments(t *testing.T) {
 	codex := filepath.Join(w.home, ".codex", "sessions", "2026", "12", "16")
 	writeFile(t, filepath.Join(codex, "rollout-a.jsonl"), `{"type":"session_meta","payload":{"id":"x-1","cwd":"/elsewhere"}}`+"\n")
 	writeFile(t, filepath.Join(codex, "rollout-b.jsonl"), `{"type":"session_meta","payload":{"id":"x-2","cwd":"`+filepath.Join(src.Worktree, "sub")+`"}}`+"\n")
-	start, err = w.broker.forkOf("codex", w.repo, src.Worktree)
+	start, err = w.broker.forkOf("codex", w.repo, src.Worktree, "")
 	if err != nil || !slices.Equal(start.args, []string{"fork", "x-2"}) {
 		t.Fatalf("codex start %+v %v", start, err)
 	}
-	if _, err := w.broker.forkOf("codex", w.repo, filepath.Join(t.TempDir(), "none")); err == nil {
+	if _, err := w.broker.forkOf("codex", w.repo, filepath.Join(t.TempDir(), "none"), ""); err == nil {
 		t.Fatal("a worktree with no conversation was forked")
 	}
 }

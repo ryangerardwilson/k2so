@@ -2,6 +2,7 @@ package harness
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -123,6 +124,106 @@ func parseForkArgs(args []string) (bool, string, int, string, string) {
 	return checkOnly, args[0], position, target, ""
 }
 
+// liveResume is the session id the agent in that pane was resumed with.
+// A super agent runs in the operator's directory, so its conversation is not
+// under the harness worktree the session row names. An empty string means
+// the pane's command did not name one.
+func (b *Broker) liveResume(session string, position int, agent string) string {
+	d := tesseractDesk{env: b.Env}
+	out, err := d.run("list", "peers", "--json")
+	if err != nil {
+		return ""
+	}
+	var views []struct {
+		Address string `json:"address"`
+		Pane    string `json:"pane"`
+	}
+	if json.Unmarshal([]byte(out), &views) != nil {
+		return ""
+	}
+	want := session + " " + strconv.Itoa(position)
+	pane := ""
+	for _, v := range views {
+		if v.Address == want && v.Pane != "" {
+			pane = v.Pane
+			break
+		}
+	}
+	if pane == "" {
+		return ""
+	}
+	place, err := d.PaneSession(pane)
+	if err != nil || place.PID <= 0 {
+		return ""
+	}
+	return resumeUnderPID(place.PID, agent)
+}
+
+func resumeUnderPID(root int, agent string) string {
+	children := map[int][]int{}
+	entries, err := os.ReadDir("/proc")
+	if err != nil {
+		return ""
+	}
+	for _, entry := range entries {
+		pid, err := strconv.Atoi(entry.Name())
+		if err != nil {
+			continue
+		}
+		ppid, err := parentPID(pid)
+		if err != nil {
+			continue
+		}
+		children[ppid] = append(children[ppid], pid)
+	}
+	queue := []int{root}
+	seen := 0
+	for len(queue) > 0 && seen < 256 {
+		pid := queue[0]
+		queue = queue[1:]
+		seen++
+		if id := resumeOf(pid, agent); id != "" {
+			return id
+		}
+		queue = append(queue, children[pid]...)
+	}
+	return ""
+}
+
+func resumeOf(pid int, agent string) string {
+	body, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+	if err != nil {
+		return ""
+	}
+	var args []string
+	for _, part := range bytes.Split(body, []byte{0}) {
+		if len(part) > 0 {
+			args = append(args, string(part))
+		}
+	}
+	if !slices.Contains(args, agent) {
+		return ""
+	}
+	if agent == "grok" {
+		flag, ok, err := grokResumeFlag(args)
+		if err != nil || !ok {
+			return ""
+		}
+		return flag.ID
+	}
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--resume" || args[i] == "-r" {
+			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				return args[i+1]
+			}
+		}
+		if strings.HasPrefix(args[i], "--resume=") {
+			return strings.TrimPrefix(args[i], "--resume=")
+		}
+	}
+	return ""
+}
+
 // forkStart is what a fork starts: the agent, its arguments, the repo it
 // starts from, and what runs once the new Session exists.
 type forkStart struct {
@@ -176,7 +277,7 @@ func (b *Broker) forkSource(name string, position int) (forkStart, error) {
 	if len(found) == 0 || found[0].Worktree == "" {
 		return forkStart{}, fmt.Errorf("%s %d: session %s has no worktree", name, position, row.Session)
 	}
-	return b.forkOf(row.Agent, found[0].Repo, found[0].Worktree)
+	return b.forkOf(row.Agent, found[0].Repo, found[0].Worktree, b.liveResume(name, position, row.Agent))
 }
 
 func (b *Broker) forkTargetSource(name string, position int, target string) (forkStart, error) {
@@ -209,17 +310,17 @@ func (b *Broker) forkTargetSource(name string, position int, target string) (for
 	if len(found) == 0 || found[0].Worktree == "" {
 		return forkStart{}, fmt.Errorf("%s %d: session %s has no worktree", name, position, row.Session)
 	}
-	return b.forkTargetOf(row.Agent, target, found[0].Repo, found[0].Worktree)
+	return b.forkTargetOf(row.Agent, target, found[0].Repo, found[0].Worktree, b.liveResume(name, position, row.Agent))
 }
 
 // forkTargetOf plans how to fork sourceAgent's conversation in worktree as
 // targetAgent. Same-agent claude/codex/grok uses native fork; agy->agy and all
 // cross-agent pairs use a redacted user/assistant turn handoff prompt.
-func (b *Broker) forkTargetOf(sourceAgent, targetAgent, repo, worktree string) (forkStart, error) {
+func (b *Broker) forkTargetOf(sourceAgent, targetAgent, repo, worktree, resume string) (forkStart, error) {
 	if sourceAgent == targetAgent && isForkAgent(sourceAgent) {
-		return b.forkOf(sourceAgent, repo, worktree)
+		return b.forkOf(sourceAgent, repo, worktree, resume)
 	}
-	turns, err := b.sourceTurns(sourceAgent, worktree)
+	turns, err := b.sourceTurns(sourceAgent, worktree, resume)
 	if err != nil {
 		return forkStart{}, err
 	}
@@ -234,7 +335,7 @@ func (b *Broker) forkTargetOf(sourceAgent, targetAgent, repo, worktree string) (
 	}, nil
 }
 
-func (b *Broker) sourceTurns(agent, worktree string) ([]conversationTurn, error) {
+func (b *Broker) sourceTurns(agent, worktree, resume string) ([]conversationTurn, error) {
 	env := withAccount(agent, b.Env)
 	switch agent {
 	case "claude":
@@ -254,6 +355,13 @@ func (b *Broker) sourceTurns(agent, worktree string) ([]conversationTurn, error)
 	case "grok":
 		grokDir := or(envValue(env, "GROK_HOME"), filepath.Join(b.Host.Home, ".grok"))
 		hit, err := newestGrokHitIn(grokDir, worktree)
+		if err != nil && resume != "" {
+			path, terr := grokHostTranscript(b.Host.Home, resume)
+			if terr != nil {
+				return nil, err
+			}
+			return readGrokHostTurns(path)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -270,7 +378,7 @@ func (b *Broker) sourceTurns(agent, worktree string) ([]conversationTurn, error)
 }
 
 // forkOf is the start that forks agent's newest conversation in worktree.
-func (b *Broker) forkOf(agent, repo, worktree string) (forkStart, error) {
+func (b *Broker) forkOf(agent, repo, worktree, resume string) (forkStart, error) {
 	out := forkStart{agent: agent, repo: repo}
 	env := withAccount(agent, b.Env)
 	switch agent {
@@ -293,7 +401,10 @@ func (b *Broker) forkOf(agent, repo, worktree string) (forkStart, error) {
 		grokDir := or(envValue(env, "GROK_HOME"), filepath.Join(b.Host.Home, ".grok"))
 		id, err := newestGrokIn(grokDir, worktree)
 		if err != nil {
-			return out, err
+			if resume == "" {
+				return out, err
+			}
+			id = resume
 		}
 		out.args = []string{"--resume", id, forkSessionFlag}
 	default:

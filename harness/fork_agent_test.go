@@ -375,6 +375,21 @@ func TestForkCrossAgentGrokAndAgy(t *testing.T) {
 	assertHandoff(t, got.args[1], []string{"https://[REDACTED]@example.com/api", "Audit complete."}, []string{"supersecretpass", "agy-id-66"})
 }
 
+func TestForkGrokHostTranscriptWhenWorktreeHasNone(t *testing.T) {
+	w := newWorld(t)
+	id := "733256d5-8af9-4e4a-aee1-7f1dea342745"
+	dir := filepath.Join(w.home, ".grok", "agent-host", "projects", "home", "agent-transcripts", id)
+	writeFile(t, filepath.Join(dir, id+".jsonl"), strings.Join([]string{
+		`{"role":"user","message":{"content":[{"type":"text","text":"continue this grok"}]}}`,
+		`{"role":"assistant","message":{"content":[{"type":"text","text":"continuing from grok"}]}}`,
+	}, "\n")+"\n")
+	got, err := w.broker.forkTargetOf("grok", "agy", w.repo, filepath.Join(t.TempDir(), "missing-super"), id)
+	if err != nil || got.agent != "agy" || len(got.args) < 2 {
+		t.Fatalf("grok host transcript: %+v %v", got, err)
+	}
+	assertHandoff(t, got.args[len(got.args)-1], []string{"continue this grok", "continuing from grok"}, []string{id})
+}
+
 func TestForkNamedAgentLaunchesTargetInNewWorktree(t *testing.T) {
 	needLandlock(t)
 	w := newWorld(t)
