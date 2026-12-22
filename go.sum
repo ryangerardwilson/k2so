@@ -1,6 +1,10 @@
 github.com/BurntSushi/toml v1.5.0 h1:W5quZX/G/csjUnuI8SUYlsHs9M38FC7znL0lIO+DvMg=
 github.com/BurntSushi/toml v1.5.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
-github.com/ryangerardwilson/c3po v0.5.1-0.20261219221215-4efcebb7f440 h1:7fweHSDpvCvxVud9TTCycL3nMSjNapii0SvS1BpT3wE=
-github.com/ryangerardwilson/c3po v0.5.1-0.20261219221215-4efcebb7f440/go.mod h1:eczE0fo71YndU0IqFFfrpjrisPG+jTbvJ8DQ22wtqE8=
+github.com/ryangerardwilson/c3po v0.5.1-0.20261222081408-a78d0787d361 h1:d8aZwcug4fYEsgoe7yJqWoJE+slmqGdPbMIm5CuaeuE=
+github.com/ryangerardwilson/c3po v0.5.1-0.20261222081408-a78d0787d361/go.mod h1:Ch6+ll9qHcN0u+3TdvmztPrQJ6Zhg2OaxmeZzTYtgcA=
 golang.org/x/sys v0.46.0 h1:noSf2Fq6F8DBgS+LysIkx7rIExoNHJsxOAtPp4rthXw=
 golang.org/x/sys v0.46.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=
+gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=
+gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
+gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
