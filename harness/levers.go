@@ -30,6 +30,7 @@ var opLevers = map[string]string{
 	"container": "reversible: the operator's docker, podman, or supabase, run outside the sandbox as their terminal would; the broker does not judge the command",
 	"agentread": "verified: an agent's help, version, or grok export, run with only the calling Session's scratch writable; it opens no Session",
 	"passmap":   "verified: a read of the credential map's names, orgs, and repos; no secret",
+	"clippy":    "reversible: writes text to the operator's clipboard through wl-copy outside the sandbox; never reads the clipboard or exposes Wayland",
 	"launcher":  "reversible: a stage, applied by the operator with a backup",
 	"whoami":    "verified: a read; a peerless Session first takes the peer tesseract names for its pane",
 }

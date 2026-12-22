@@ -245,8 +245,8 @@ func stagedSession(id string) (*Session, error) {
 // clipboard and nothing is said; otherwise it says on stderr whether the
 // line was copied. A failed copy never fails the stage.
 func (b *Broker) copyApplyLine(line string, stderr io.Writer) {
-	env := operatorEnv(b.Env)
-	if envValue(env, "WAYLAND_DISPLAY") == "" {
+	env, ok := waylandEnv(operatorEnv(b.Env), b.Host.RuntimeDir)
+	if !ok {
 		return
 	}
 	bin, err := agentBinary("wl-copy", envValue(env, "PATH"))

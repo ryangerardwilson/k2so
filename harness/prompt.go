@@ -17,7 +17,8 @@ const agentPrompt = `You run inside the k2so harness.
 7. ` + "`gh run list -R <owner/name>`" + ` lists runs for this worktree's origin or a ` + "`[[task]]`" + ` repo, and ` + "`--workflow`" + `, ` + "`--branch`" + `, and ` + "`--commit`" + ` narrow that list. ` + "`run view`" + ` and ` + "`run watch`" + ` take the id from that list and the same ` + "`-R`" + `.
 8. A bare ` + "`claude`" + `, ` + "`codex`" + `, or ` + "`grok`" + ` with a prompt starts that agent as a confined child. ` + "`--help`" + `, ` + "`version`" + `, and ` + "`grok export`" + ` do not start a session.
 9. ` + "`c3po pass map`" + ` prints which credential name reaches which org or repo, and never the secret. A repo that is not listed under ` + "`[[task]]`" + ` is read-only: do not clone it to scratch and push.
-10. ` + "`docker`" + `, ` + "`podman`" + `, and ` + "`supabase`" + ` are the operator's CLIs: the broker runs them. Do not read the docker socket.`
+10. ` + "`docker`" + `, ` + "`podman`" + `, and ` + "`supabase`" + ` are the operator's CLIs: the broker runs them. Do not read the docker socket.
+11. ` + "`c3po clippy`" + ` copies text to the operator's clipboard through the broker. Do not read the Wayland socket.`
 
 // withPrompt is args with every "{prompt}" replaced by prompt and every
 // "{prompt_toml}" by prompt as a TOML basic string.
