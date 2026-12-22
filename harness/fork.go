@@ -124,46 +124,50 @@ func parseForkArgs(args []string) (bool, string, int, string, string) {
 	return checkOnly, args[0], position, target, ""
 }
 
+// forkPaneSource is the live agent resolved from a peer address, either via
+// its open k2so harness Session or directly from the pane's live process tree
+// (for agents running outside k2so, such as direct Grok Build or Antigravity).
+type forkPaneSource struct {
+	agent    string
+	repo     string
+	worktree string
+	resume   string
+}
+
+func (b *Broker) panePlace(session string, position int) (Place, bool) {
+	d := b.desk()
+	lookup, ok := d.(addressPaneDesk)
+	if !ok {
+		return Place{}, false
+	}
+	pane, err := lookup.AddressPane(session, position)
+	if err != nil || pane == "" {
+		return Place{}, false
+	}
+	place, err := d.PaneSession(pane)
+	if err != nil || place.PID <= 0 {
+		return Place{}, false
+	}
+	return place, true
+}
+
 // liveResume is the session id the agent in that pane was resumed with.
 // A super agent runs in the operator's directory, so its conversation is not
 // under the harness worktree the session row names. An empty string means
 // the pane's command did not name one.
 func (b *Broker) liveResume(session string, position int, agent string) string {
-	d := tesseractDesk{env: b.Env}
-	out, err := d.run("list", "peers", "--json")
-	if err != nil {
-		return ""
-	}
-	var views []struct {
-		Address string `json:"address"`
-		Pane    string `json:"pane"`
-	}
-	if json.Unmarshal([]byte(out), &views) != nil {
-		return ""
-	}
-	want := session + " " + strconv.Itoa(position)
-	pane := ""
-	for _, v := range views {
-		if v.Address == want && v.Pane != "" {
-			pane = v.Pane
-			break
-		}
-	}
-	if pane == "" {
-		return ""
-	}
-	place, err := d.PaneSession(pane)
-	if err != nil || place.PID <= 0 {
+	place, ok := b.panePlace(session, position)
+	if !ok {
 		return ""
 	}
 	return resumeUnderPID(place.PID, agent)
 }
 
-func resumeUnderPID(root int, agent string) string {
+func procChildren() map[int][]int {
 	children := map[int][]int{}
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
-		return ""
+		return children
 	}
 	for _, entry := range entries {
 		pid, err := strconv.Atoi(entry.Name())
@@ -176,24 +180,28 @@ func resumeUnderPID(root int, agent string) string {
 		}
 		children[ppid] = append(children[ppid], pid)
 	}
+	return children
+}
+
+func walkDescendants(root int, visit func(pid int) bool) {
+	children := procChildren()
 	queue := []int{root}
 	seen := 0
 	for len(queue) > 0 && seen < 256 {
 		pid := queue[0]
 		queue = queue[1:]
 		seen++
-		if id := resumeOf(pid, agent); id != "" {
-			return id
+		if visit(pid) {
+			return
 		}
 		queue = append(queue, children[pid]...)
 	}
-	return ""
 }
 
-func resumeOf(pid int, agent string) string {
+func procCmdline(pid int) []string {
 	body, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
 	if err != nil {
-		return ""
+		return nil
 	}
 	var args []string
 	for _, part := range bytes.Split(body, []byte{0}) {
@@ -201,27 +209,176 @@ func resumeOf(pid int, agent string) string {
 			args = append(args, string(part))
 		}
 	}
-	if !slices.Contains(args, agent) {
+	return args
+}
+
+func isKnownAgent(name string) bool {
+	return name == "claude" || name == "codex" || name == "grok" || name == "agy"
+}
+
+func agentOfArgs(args []string) string {
+	if len(args) == 0 {
 		return ""
 	}
-	if agent == "grok" {
+	base := filepath.Base(args[0])
+	if isKnownAgent(base) {
+		return base
+	}
+	if base != "node" && base != "bun" && base != "env" && base != "sh" && base != "bash" {
+		return ""
+	}
+	for _, arg := range args[1:] {
+		if strings.HasPrefix(arg, "-") {
+			if (base == "sh" || base == "bash") && strings.Contains(arg, "c") {
+				return ""
+			}
+			continue
+		}
+		if base == "env" && strings.Contains(arg, "=") {
+			continue
+		}
+		if name := filepath.Base(arg); isKnownAgent(name) {
+			return name
+		}
+		break
+	}
+	return ""
+}
+
+func extractAgentResume(agent string, args []string) string {
+	switch agent {
+	case "grok":
 		flag, ok, err := grokResumeFlag(args)
 		if err != nil || !ok {
 			return ""
 		}
 		return flag.ID
-	}
-	for i := 0; i < len(args); i++ {
-		if args[i] == "--resume" || args[i] == "-r" {
-			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
-				return args[i+1]
-			}
+	case "codex":
+		if id := codexResumeArg(args); id != "" {
+			return id
 		}
-		if strings.HasPrefix(args[i], "--resume=") {
-			return strings.TrimPrefix(args[i], "--resume=")
+		return flagValue(args, "--resume")
+	case "agy":
+		if id := flagValue(args, "--conversation", "-c"); id != "" {
+			return id
+		}
+		return flagValue(args, "--resume")
+	default:
+		return flagValue(args, "--resume", "-r")
+	}
+}
+
+func codexResumeArg(args []string) string {
+	for i := 0; i < len(args); i++ {
+		if args[i] != "resume" {
+			continue
+		}
+		for j := i + 1; j < len(args); j++ {
+			if strings.HasPrefix(args[j], "-") {
+				if (args[j] == "--profile" || args[j] == "-p") && j+1 < len(args) {
+					j++
+				}
+				continue
+			}
+			return args[j]
 		}
 	}
 	return ""
+}
+
+func flagValue(args []string, names ...string) string {
+	for i := 0; i < len(args); i++ {
+		for _, name := range names {
+			if args[i] == name {
+				if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+					return args[i+1]
+				}
+			}
+			if strings.HasPrefix(args[i], name+"=") {
+				return strings.TrimPrefix(args[i], name+"=")
+			}
+		}
+	}
+	return ""
+}
+
+func resumeUnderPID(root int, agent string) string {
+	found := ""
+	walkDescendants(root, func(pid int) bool {
+		if id := resumeOf(pid, agent); id != "" {
+			found = id
+			return true
+		}
+		return false
+	})
+	return found
+}
+
+func resumeOf(pid int, agent string) string {
+	args := procCmdline(pid)
+	if len(args) == 0 {
+		return ""
+	}
+	if agentOfArgs(args) != agent && !slices.Contains(args, agent) {
+		return ""
+	}
+	return extractAgentResume(agent, args)
+}
+
+func (b *Broker) livePaneAgent(session string, position int) (forkPaneSource, bool) {
+	place, ok := b.panePlace(session, position)
+	if !ok {
+		return forkPaneSource{}, false
+	}
+	return agentUnderPID(place.PID)
+}
+
+func agentUnderPID(root int) (forkPaneSource, bool) {
+	var found forkPaneSource
+	ok := false
+	walkDescendants(root, func(pid int) bool {
+		args := procCmdline(pid)
+		agent := agentOfArgs(args)
+		if agent == "" {
+			return false
+		}
+		worktree := procCWD(pid)
+		if worktree == "" {
+			worktree = procCWD(root)
+		}
+		if worktree == "" {
+			return false
+		}
+		found = forkPaneSource{
+			agent:    agent,
+			repo:     forkRepoForDir(worktree),
+			worktree: worktree,
+			resume:   extractAgentResume(agent, args),
+		}
+		ok = true
+		return true
+	})
+	return found, ok
+}
+
+func procCWD(pid int) string {
+	dir, err := os.Readlink(fmt.Sprintf("/proc/%d/cwd", pid))
+	if err != nil {
+		return ""
+	}
+	return filepath.Clean(dir)
+}
+
+func forkRepoForDir(dir string) string {
+	if common, err := gitCommon(dir); err == nil {
+		if filepath.Base(common) == ".git" {
+			return filepath.Dir(common)
+		}
+		if root, err := repoRoot(dir); err == nil {
+			return root
+		}
+	}
+	return dir
 }
 
 // forkStart is what a fork starts: the agent, its arguments, the repo it
@@ -241,76 +398,69 @@ func (l Launcher) prepareIn(dir string) error {
 	return l.prepare(dir)
 }
 
-// forkSource resolves the address with tesseract resolve peer, reads that
-// peer's agent and Session from the rows k2so harness peer status prints,
-// and finds the conversation to fork in the agent's own index for the
-// source worktree. A peer with no open Session, a Session whose broker
-// does not answer, an agent that is not claude, codex, or grok, and a
-// worktree with no conversation are refused.
-func (b *Broker) forkSource(name string, position int) (forkStart, error) {
+func (b *Broker) resolveForkSource(name string, position int) (forkPaneSource, error) {
 	peer, err := b.desk().Resolve(name, position)
 	if err != nil {
-		return forkStart{}, fmt.Errorf("%s %d: %w", name, position, err)
+		return forkPaneSource{}, fmt.Errorf("%s %d: %w", name, position, err)
 	}
 	rows, err := peerStatuses()
 	if err != nil {
-		return forkStart{}, err
+		return forkPaneSource{}, err
 	}
 	i := slices.IndexFunc(rows, func(r PeerStatus) bool { return r.Peer == peer })
-	if i < 0 || rows[i].Session == "" {
-		return forkStart{}, fmt.Errorf("%s %d has no open agent session", name, position)
+	if i >= 0 && rows[i].Session != "" && answers(filepath.Join(b.Sockets, rows[i].Session, "broker.sock")) {
+		row := rows[i]
+		var found []struct {
+			Repo     string `json:"repo"`
+			Worktree string `json:"worktree"`
+		}
+		if err := sqlxdb.Query("SELECT repo, worktree FROM harness_session WHERE id = "+q(row.Session), &found); err != nil {
+			return forkPaneSource{}, err
+		}
+		if len(found) == 0 || found[0].Worktree == "" {
+			return forkPaneSource{}, fmt.Errorf("%s %d: session %s has no worktree", name, position, row.Session)
+		}
+		return forkPaneSource{
+			agent:    row.Agent,
+			repo:     found[0].Repo,
+			worktree: found[0].Worktree,
+			resume:   b.liveResume(name, position, row.Agent),
+		}, nil
 	}
-	row := rows[i]
-	if !isForkAgent(row.Agent) {
-		return forkStart{}, fmt.Errorf("%s %d runs %q, not claude, codex, or grok", name, position, row.Agent)
+	if live, ok := b.livePaneAgent(name, position); ok {
+		return live, nil
 	}
-	if !answers(filepath.Join(b.Sockets, row.Session, "broker.sock")) {
-		return forkStart{}, fmt.Errorf("%s %d: session %s has no live %s", name, position, row.Session, row.Agent)
+	if i >= 0 && rows[i].Session != "" {
+		return forkPaneSource{}, fmt.Errorf("%s %d: session %s has no live %s", name, position, rows[i].Session, rows[i].Agent)
 	}
-	var found []struct {
-		Repo     string `json:"repo"`
-		Worktree string `json:"worktree"`
-	}
-	if err := sqlxdb.Query("SELECT repo, worktree FROM harness_session WHERE id = "+q(row.Session), &found); err != nil {
+	return forkPaneSource{}, fmt.Errorf("%s %d has no open agent session", name, position)
+}
+
+// forkSource resolves the address with tesseract resolve peer, reads that
+// peer's agent and Session from k2so harness peer status or the live pane
+// process tree, and finds the conversation to fork in the agent's own index.
+// A pane with no live agent, an agent that is not claude, codex, or grok, and
+// a worktree with no conversation are refused.
+func (b *Broker) forkSource(name string, position int) (forkStart, error) {
+	src, err := b.resolveForkSource(name, position)
+	if err != nil {
 		return forkStart{}, err
 	}
-	if len(found) == 0 || found[0].Worktree == "" {
-		return forkStart{}, fmt.Errorf("%s %d: session %s has no worktree", name, position, row.Session)
+	if !isForkAgent(src.agent) {
+		return forkStart{}, fmt.Errorf("%s %d runs %q, not claude, codex, or grok", name, position, src.agent)
 	}
-	return b.forkOf(row.Agent, found[0].Repo, found[0].Worktree, b.liveResume(name, position, row.Agent))
+	return b.forkOf(src.agent, src.repo, src.worktree, src.resume)
 }
 
 func (b *Broker) forkTargetSource(name string, position int, target string) (forkStart, error) {
-	peer, err := b.desk().Resolve(name, position)
-	if err != nil {
-		return forkStart{}, fmt.Errorf("%s %d: %w", name, position, err)
-	}
-	rows, err := peerStatuses()
+	src, err := b.resolveForkSource(name, position)
 	if err != nil {
 		return forkStart{}, err
 	}
-	i := slices.IndexFunc(rows, func(r PeerStatus) bool { return r.Peer == peer })
-	if i < 0 || rows[i].Session == "" {
-		return forkStart{}, fmt.Errorf("%s %d has no open agent session", name, position)
+	if _, ok := Profiles()[src.agent]; !ok {
+		return forkStart{}, fmt.Errorf("%s %d runs %q, not claude, codex, grok, or agy", name, position, src.agent)
 	}
-	row := rows[i]
-	if _, ok := Profiles()[row.Agent]; !ok {
-		return forkStart{}, fmt.Errorf("%s %d runs %q, not claude, codex, grok, or agy", name, position, row.Agent)
-	}
-	if !answers(filepath.Join(b.Sockets, row.Session, "broker.sock")) {
-		return forkStart{}, fmt.Errorf("%s %d: session %s has no live %s", name, position, row.Session, row.Agent)
-	}
-	var found []struct {
-		Repo     string `json:"repo"`
-		Worktree string `json:"worktree"`
-	}
-	if err := sqlxdb.Query("SELECT repo, worktree FROM harness_session WHERE id = "+q(row.Session), &found); err != nil {
-		return forkStart{}, err
-	}
-	if len(found) == 0 || found[0].Worktree == "" {
-		return forkStart{}, fmt.Errorf("%s %d: session %s has no worktree", name, position, row.Session)
-	}
-	return b.forkTargetOf(row.Agent, target, found[0].Repo, found[0].Worktree, b.liveResume(name, position, row.Agent))
+	return b.forkTargetOf(src.agent, target, src.repo, src.worktree, src.resume)
 }
 
 // forkTargetOf plans how to fork sourceAgent's conversation in worktree as
@@ -340,33 +490,27 @@ func (b *Broker) sourceTurns(agent, worktree, resume string) ([]conversationTurn
 	switch agent {
 	case "claude":
 		config := or(envValue(env, "CLAUDE_CONFIG_DIR"), filepath.Join(b.Host.Home, ".claude"))
-		transcript, err := newestClaude(config, worktree)
+		transcript, err := claudeTranscript(config, worktree, resume)
 		if err != nil {
 			return nil, err
 		}
 		return readClaudeTurns(transcript)
 	case "codex":
 		codexHome := or(envValue(env, "CODEX_HOME"), filepath.Join(b.Host.Home, ".codex"))
-		_, rollout, err := newestCodexRollout(codexHome, worktree)
+		_, rollout, err := codexRollout(codexHome, worktree, resume)
 		if err != nil {
 			return nil, err
 		}
 		return readCodexTurns(rollout)
 	case "grok":
 		grokDir := or(envValue(env, "GROK_HOME"), filepath.Join(b.Host.Home, ".grok"))
-		hit, err := newestGrokHitIn(grokDir, worktree)
-		if err != nil && resume != "" {
-			path, terr := grokHostTranscript(b.Host.Home, resume)
-			if terr != nil {
-				return nil, err
-			}
-			return readGrokHostTurns(path)
-		}
-		if err != nil {
-			return nil, err
-		}
-		return readGrokTurns(hit.Dir)
+		return b.grokTurns(grokDir, worktree, resume)
 	case "agy":
+		if resume != "" {
+			if transcript := agyTranscriptPath(agyStateDir(b.Host.Home), resume); transcript != "" {
+				return readAgyTurns(transcript)
+			}
+		}
 		_, transcript, err := newestAgy(b.Host.Home, worktree)
 		if err != nil {
 			return nil, err
@@ -377,6 +521,93 @@ func (b *Broker) sourceTurns(agent, worktree, resume string) ([]conversationTurn
 	}
 }
 
+func (b *Broker) grokTurns(grokDir, worktree, resume string) ([]conversationTurn, error) {
+	if resume != "" {
+		if turns, ok, err := b.grokTurnsByID(grokDir, resume); ok {
+			return turns, err
+		}
+	}
+	hit, err := newestGrokHitIn(grokDir, worktree)
+	if err != nil {
+		return nil, err
+	}
+	turns, rerr := readGrokTurns(hit.Dir)
+	if rerr == nil {
+		return turns, nil
+	}
+	if turns, ok, herr := b.grokHostTurnsByID(grokDir, hit.SessionID); ok {
+		return turns, herr
+	}
+	return nil, rerr
+}
+
+func (b *Broker) grokTurnsByID(grokDir, id string) ([]conversationTurn, bool, error) {
+	if turns, ok, err := b.grokHostTurnsByID(grokDir, id); ok {
+		return turns, true, err
+	}
+	hits, err := grokCLIHits(grokDir)
+	if err != nil {
+		return nil, false, nil
+	}
+	for _, hit := range hits {
+		if hit.SessionID == id {
+			turns, rerr := readGrokTurns(hit.Dir)
+			return turns, true, rerr
+		}
+	}
+	return nil, false, nil
+}
+
+func (b *Broker) grokHostTurnsByID(grokDir, id string) ([]conversationTurn, bool, error) {
+	if id == "" {
+		return nil, false, nil
+	}
+	if path, err := grokHostTranscriptIn(grokDir, id); err == nil {
+		turns, rerr := readGrokHostTurns(path)
+		return turns, true, rerr
+	}
+	defaultDir := filepath.Join(b.Host.Home, ".grok")
+	if filepath.Clean(grokDir) != filepath.Clean(defaultDir) {
+		if path, err := grokHostTranscriptIn(defaultDir, id); err == nil {
+			turns, rerr := readGrokHostTurns(path)
+			return turns, true, rerr
+		}
+	}
+	return nil, false, nil
+}
+
+func claudeTranscript(config, worktree, resume string) (string, error) {
+	if resume != "" {
+		candidate := filepath.Join(claudeProject(config, worktree), resume+".jsonl")
+		if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
+			return candidate, nil
+		}
+		if matches, _ := filepath.Glob(filepath.Join(config, "projects", "*", resume+".jsonl")); len(matches) > 0 {
+			return matches[0], nil
+		}
+	}
+	return newestClaude(config, worktree)
+}
+
+func codexRollout(home, worktree, resume string) (string, string, error) {
+	if resume != "" {
+		found := ""
+		_ = filepath.WalkDir(filepath.Join(home, "sessions"), func(path string, d fs.DirEntry, err error) error {
+			if found != "" || err != nil || d.IsDir() || !strings.HasPrefix(d.Name(), "rollout-") || !strings.HasSuffix(d.Name(), ".jsonl") {
+				return nil
+			}
+			if id, _ := codexMeta(path); id == resume {
+				found = path
+			}
+			return nil
+		})
+		if found != "" {
+			return resume, found, nil
+		}
+	}
+	return newestCodexRollout(home, worktree)
+}
+
 // forkOf is the start that forks agent's newest conversation in worktree.
 func (b *Broker) forkOf(agent, repo, worktree, resume string) (forkStart, error) {
 	out := forkStart{agent: agent, repo: repo}
@@ -384,7 +615,7 @@ func (b *Broker) forkOf(agent, repo, worktree, resume string) (forkStart, error)
 	switch agent {
 	case "claude":
 		config := or(envValue(env, "CLAUDE_CONFIG_DIR"), filepath.Join(b.Host.Home, ".claude"))
-		transcript, err := newestClaude(config, worktree)
+		transcript, err := claudeTranscript(config, worktree, resume)
 		if err != nil {
 			return out, err
 		}
@@ -392,19 +623,20 @@ func (b *Broker) forkOf(agent, repo, worktree, resume string) (forkStart, error)
 		out.args = []string{"--resume", id, forkSessionFlag}
 		out.prepare = func(dir string) error { return copyClaudeTranscript(config, transcript, dir) }
 	case "codex":
-		id, err := newestCodex(or(envValue(env, "CODEX_HOME"), filepath.Join(b.Host.Home, ".codex")), worktree)
+		id, _, err := codexRollout(or(envValue(env, "CODEX_HOME"), filepath.Join(b.Host.Home, ".codex")), worktree, resume)
 		if err != nil {
 			return out, err
 		}
 		out.args = []string{"fork", id}
 	case "grok":
-		grokDir := or(envValue(env, "GROK_HOME"), filepath.Join(b.Host.Home, ".grok"))
-		id, err := newestGrokIn(grokDir, worktree)
-		if err != nil {
-			if resume == "" {
+		id := resume
+		if id == "" {
+			grokDir := or(envValue(env, "GROK_HOME"), filepath.Join(b.Host.Home, ".grok"))
+			var err error
+			id, err = newestGrokIn(grokDir, worktree)
+			if err != nil {
 				return out, err
 			}
-			id = resume
 		}
 		out.args = []string{"--resume", id, forkSessionFlag}
 	default:

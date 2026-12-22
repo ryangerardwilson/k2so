@@ -123,6 +123,31 @@ func (d tesseractDesk) Locate(peer string) (string, error) {
 	return d.run("locate", "peer", peer)
 }
 
+type addressPaneDesk interface {
+	AddressPane(session string, position int) (string, error)
+}
+
+func (d tesseractDesk) AddressPane(session string, position int) (string, error) {
+	out, err := d.run("list", "peers", "--json")
+	if err != nil {
+		return "", err
+	}
+	var views []struct {
+		Address string `json:"address"`
+		Pane    string `json:"pane"`
+	}
+	if err := json.Unmarshal([]byte(out), &views); err != nil {
+		return "", fmt.Errorf("tesseract list peers: %w", err)
+	}
+	want := session + " " + strconv.Itoa(position)
+	for _, v := range views {
+		if v.Address == want && v.Pane != "" {
+			return v.Pane, nil
+		}
+	}
+	return "", nil
+}
+
 func (d tesseractDesk) Panes(session string) (int, error) {
 	out, err := d.run("list", "peers", "--json")
 	if err != nil {

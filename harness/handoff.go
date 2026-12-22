@@ -112,12 +112,16 @@ func isCodexBoilerplate(text string) bool {
 }
 
 // grokHostTranscript is the Grok Build transcript for a resumed session id.
-// Super sessions store the conversation here, not under the harness worktree.
+// Super and direct Grok Build sessions store their JSONL transcript here.
 func grokHostTranscript(home, id string) (string, error) {
+	return grokHostTranscriptIn(filepath.Join(home, ".grok"), id)
+}
+
+func grokHostTranscriptIn(grokDir, id string) (string, error) {
 	if id == "" {
 		return "", fmt.Errorf("grok resume id is empty")
 	}
-	matches, err := filepath.Glob(filepath.Join(home, ".grok", "agent-host", "projects", "*", "agent-transcripts", id, id+".jsonl"))
+	matches, err := filepath.Glob(filepath.Join(grokDir, "agent-host", "projects", "*", "agent-transcripts", id, id+".jsonl"))
 	if err != nil {
 		return "", err
 	}

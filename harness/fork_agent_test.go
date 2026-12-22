@@ -479,3 +479,135 @@ func TestForkCheckAndRefusals(t *testing.T) {
 		t.Fatal("Fork allowed inside C3PO_SESSION")
 	}
 }
+
+func TestAgentOfArgsAndExtractAgentResume(t *testing.T) {
+	if got := agentOfArgs([]string{"/opt/bin/grok", "--resume", "g-1"}); got != "grok" {
+		t.Fatalf("full path grok = %q", got)
+	}
+	if got := agentOfArgs([]string{"/usr/bin/agy", "--conversation", "a-1"}); got != "agy" {
+		t.Fatalf("full path agy = %q", got)
+	}
+	if got := agentOfArgs([]string{"node", "/usr/local/bin/claude", "-r", "c-1"}); got != "claude" {
+		t.Fatalf("node wrapper claude = %q", got)
+	}
+	if got := agentOfArgs([]string{"env", "FOO=1", "/usr/local/bin/codex", "resume", "x-1"}); got != "codex" {
+		t.Fatalf("env wrapper codex = %q", got)
+	}
+	if got := agentOfArgs([]string{"/bin/sh", "/tmp/grok", "--resume", "g-2"}); got != "grok" {
+		t.Fatalf("sh script grok = %q", got)
+	}
+	if got := agentOfArgs([]string{"bash", "-c", "echo grok"}); got != "" {
+		t.Fatalf("bash -c matched %q", got)
+	}
+	if got := agentOfArgs([]string{"bash", "-lc", "grok --resume x"}); got != "" {
+		t.Fatalf("bash -lc matched %q", got)
+	}
+	if got := extractAgentResume("grok", []string{"/opt/bin/grok", "--resume", "g-1"}); got != "g-1" {
+		t.Fatalf("grok resume = %q", got)
+	}
+	if got := extractAgentResume("claude", []string{"/opt/bin/claude", "--resume=c-2"}); got != "c-2" {
+		t.Fatalf("claude resume = %q", got)
+	}
+	if got := extractAgentResume("codex", []string{"codex", "resume", "--profile", "p1", "x-3"}); got != "x-3" {
+		t.Fatalf("codex resume = %q", got)
+	}
+	if got := extractAgentResume("agy", []string{"/usr/bin/agy", "--conversation", "a-4"}); got != "a-4" {
+		t.Fatalf("agy resume = %q", got)
+	}
+}
+
+func TestForkGrokAgentHostSessionByWorktreeAndResume(t *testing.T) {
+	w := newWorld(t)
+	wt := filepath.Join(t.TempDir(), "wt")
+	if err := os.MkdirAll(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	idOld := "11111111-1111-1111-1111-111111111111"
+	idNew := "22222222-2222-2222-2222-222222222222"
+	writeFile(t, filepath.Join(w.home, ".grok", "agent-host", "sessions", idOld, "meta.json"),
+		`{"sessionId":"`+idOld+`","updatedAtMs":1000,"workspacePaths":["`+wt+`"]}`)
+	writeFile(t, filepath.Join(w.home, ".grok", "agent-host", "projects", "wt", "agent-transcripts", idOld, idOld+".jsonl"), strings.Join([]string{
+		`{"role":"user","message":{"content":[{"type":"text","text":"older resumed grok task"}]}}`,
+		`{"role":"assistant","message":{"content":[{"type":"text","text":"older resumed grok reply"}]}}`,
+	}, "\n")+"\n")
+	writeFile(t, filepath.Join(w.home, ".grok", "agent-host", "sessions", idNew, "meta.json"),
+		`{"sessionId":"`+idNew+`","updatedAtMs":2000,"workspacePaths":["`+wt+`"]}`)
+	writeFile(t, filepath.Join(w.home, ".grok", "agent-host", "projects", "wt", "agent-transcripts", idNew, idNew+".jsonl"), strings.Join([]string{
+		`{"role":"user","message":{"content":[{"type":"text","text":"newest grok task"}]}}`,
+		`{"role":"assistant","message":{"content":[{"type":"text","text":"newest grok reply"}]}}`,
+	}, "\n")+"\n")
+
+	got, err := w.broker.forkTargetOf("grok", "agy", w.repo, wt, "")
+	if err != nil || got.agent != "agy" {
+		t.Fatalf("agent-host by worktree: %+v %v", got, err)
+	}
+	assertHandoff(t, got.args[len(got.args)-1], []string{"newest grok task", "newest grok reply"}, []string{idNew})
+
+	got, err = w.broker.forkTargetOf("grok", "agy", w.repo, wt, idOld)
+	if err != nil || got.agent != "agy" {
+		t.Fatalf("agent-host by resume: %+v %v", got, err)
+	}
+	assertHandoff(t, got.args[len(got.args)-1], []string{"older resumed grok task", "older resumed grok reply"}, []string{"newest grok task", idOld})
+
+	same, err := w.broker.forkOf("grok", w.repo, wt, idOld)
+	if err != nil || !slices.Equal(same.args, []string{"--resume", idOld, "--fork-session"}) {
+		t.Fatalf("same-agent grok with resume: %+v %v", same, err)
+	}
+}
+
+func TestForkLiveUnharnessedPaneAgent(t *testing.T) {
+	w := newWorld(t)
+	wt := filepath.Join(t.TempDir(), "linked-wt")
+	if _, err := git(w.repo, "worktree", "add", "-b", "test-unharnessed", wt); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = git(w.repo, "worktree", "remove", "--force", wt) })
+
+	sleepBin, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skip("sleep not found")
+	}
+	fakeGrok := filepath.Join(t.TempDir(), "grok")
+	writeFile(t, fakeGrok, "#!/bin/sh\n"+sleepBin+" 30\n")
+	if err := os.Chmod(fakeGrok, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	id := "b05c3f08-26b3-4fdf-902b-c9b54029f714"
+	cmd := exec.Command(fakeGrok, "--resume", id)
+	cmd.Dir = wt
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	})
+
+	writeFile(t, filepath.Join(w.home, ".grok", "agent-host", "projects", "wt", "agent-transcripts", id, id+".jsonl"), strings.Join([]string{
+		`{"role":"user","message":{"content":[{"type":"text","text":"build splitter CRUD"}]}}`,
+		`{"role":"assistant","message":{"content":[{"type":"text","text":"splitter CRUD is ready"}]}}`,
+	}, "\n")+"\n")
+
+	w.desk.addresses = map[string]string{"genie 1": "unknown-peer-id"}
+	w.desk.addressPanes = map[string]string{"genie 1": "%1"}
+	w.desk.places = map[string]Place{"%1": {Session: "genie", Kind: "work", PID: cmd.Process.Pid}}
+
+	got, err := w.broker.forkTargetSource("genie", 1, "agy")
+	if err != nil {
+		t.Fatalf("forkTargetSource unharnessed grok->agy: %v", err)
+	}
+	wantRepo, _ := filepath.EvalSymlinks(w.repo)
+	gotRepo, _ := filepath.EvalSymlinks(got.repo)
+	if got.agent != "agy" || gotRepo != wantRepo || len(got.args) != 2 || got.args[0] != "--prompt-interactive" {
+		t.Fatalf("unexpected start: %+v (want repo %s)", got, wantRepo)
+	}
+	assertHandoff(t, got.args[1], []string{"build splitter CRUD", "splitter CRUD is ready"}, []string{id})
+
+	same, err := w.broker.forkSource("genie", 1)
+	if err != nil {
+		t.Fatalf("forkSource unharnessed grok: %v", err)
+	}
+	if same.agent != "grok" || !slices.Equal(same.args, []string{"--resume", id, "--fork-session"}) {
+		t.Fatalf("unexpected same-agent start: %+v", same)
+	}
+}

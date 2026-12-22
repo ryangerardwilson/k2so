@@ -15,8 +15,9 @@ import (
 // fakeDesk stands in for tesseract: panes and addresses map to peer ids.
 type fakeDesk struct {
 	mu        sync.Mutex
-	panes     map[string]string
-	addresses map[string]string
+	panes        map[string]string
+	addresses    map[string]string
+	addressPanes map[string]string
 	// places is where each pane sits; managed are the sessions Manage
 	// made managed, and manageErr makes it fail. stamps is the peer
 	// StampPane stamps on a pane; starts are the StartSession calls.
@@ -54,6 +55,12 @@ func (d *fakeDesk) Locate(peer string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("peer %s is not placed", peer)
+}
+
+func (d *fakeDesk) AddressPane(session string, position int) (string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.addressPanes[fmt.Sprintf("%s %d", session, position)], nil
 }
 
 func (d *fakeDesk) Panes(session string) (int, error) {
