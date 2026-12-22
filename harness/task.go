@@ -108,8 +108,8 @@ func (b *Broker) task(requester *Session, req brokerwire.Request, stdout, stderr
 		err = recordStep(requester.ID, "spawn", "executed", s.ID,
 			[]Check{{Name: "spawn_limit", Result: "allowed"}, {Name: "task_scope", Result: "allowed", Detail: repo}, writer})
 	}
-	if err == nil && p.Name == "grok" {
-		if err = trustGrokFolder(b.Host.Home, s.Worktree); err != nil {
+	if err == nil {
+		if err = b.trustAgentFolders(p.Name, []string{s.Worktree}); err != nil {
 			err = fmt.Errorf("folder trust: %w", err)
 		}
 	}

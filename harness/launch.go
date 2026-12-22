@@ -130,16 +130,14 @@ func (l Launcher) Launch(agent string, args []string) int {
 	}
 	fmt.Fprintln(l.Stderr, b.identity(s, why))
 	b.sweep(l.Stderr)
-	if p.Name == "grok" {
-		if err := trustGrokFolder(b.Host.Home, s.Worktree); err != nil {
-			fmt.Fprintln(l.Stderr, "c3po: folder trust:", err)
-			closed, cerr := b.close(s)
-			if cerr != nil {
-				fmt.Fprintln(l.Stderr, "c3po: close:", cerr)
-			}
-			report(l.Stderr, s, closed)
-			return 1
+	if err := b.trustAgentFolders(p.Name, []string{s.Worktree}); err != nil {
+		fmt.Fprintln(l.Stderr, "c3po: folder trust:", err)
+		closed, cerr := b.close(s)
+		if cerr != nil {
+			fmt.Fprintln(l.Stderr, "c3po: close:", cerr)
 		}
+		report(l.Stderr, s, closed)
+		return 1
 	}
 	if err := l.prepareIn(s.Worktree); err != nil {
 		fmt.Fprintln(l.Stderr, "c3po: fork:", err)
@@ -184,7 +182,14 @@ func (b *Broker) runAgent(s *Session, dir string, args []string, stdin io.Reader
 		fmt.Fprintln(stderr, "c3po: credentials:", err)
 		return 1
 	}
-	argv := append(append([]string{bin}, withPrompt(s.profile.PromptArgs, b.promptWithMemory(agentPrompt, s.Repo))...), confinedArgs(s.profile.Name, args)...)
+	if dir != s.Worktree {
+		if err := b.trustAgentFolders(s.profile.Name, []string{dir}); err != nil {
+			fmt.Fprintln(stderr, "c3po: folder trust:", err)
+			return 1
+		}
+	}
+	agentArgs := agentTrustArgs(s.profile, b.Host.Home, []string{s.Worktree, dir}, confinedArgs(s.profile.Name, args))
+	argv := append(append([]string{bin}, withPrompt(s.profile.PromptArgs, b.promptWithMemory(agentPrompt, s.Repo))...), agentArgs...)
 	cmd, err := b.confined(s, dir, env, argv)
 	if err != nil {
 		fmt.Fprintln(stderr, "c3po:", err)

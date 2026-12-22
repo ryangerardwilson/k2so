@@ -397,7 +397,7 @@ func TestForkNamedAgentLaunchesTargetInNewWorktree(t *testing.T) {
 		agyKeyringService + "\x00" + agyKeyringUser: []byte("dummy-token"),
 	}}
 	bin := filepath.Join(t.TempDir(), "agy")
-	writeFile(t, bin, "#!/bin/sh\necho \"arg1=$1 arg2=$2 pwd=$(pwd -P) dbus=$DBUS_SESSION_BUS_ADDRESS\"\n")
+	writeFile(t, bin, "#!/bin/sh\necho \"args=$* pwd=$(pwd -P) dbus=$DBUS_SESSION_BUS_ADDRESS\"\n")
 	if err := os.Chmod(bin, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -424,7 +424,7 @@ func TestForkNamedAgentLaunchesTargetInNewWorktree(t *testing.T) {
 		t.Fatalf("new session rows %+v %v", rows, err)
 	}
 	wt, _ := filepath.EvalSymlinks(rows[0].Worktree)
-	if !strings.Contains(out.String(), "arg1=--prompt-interactive") || !strings.Contains(out.String(), "carry this task forward") || !strings.Contains(out.String(), "pwd="+wt) || !strings.Contains(out.String(), "dbus=unix:path=") {
+	if !strings.Contains(out.String(), "--settings ") || !strings.Contains(out.String(), `"trustedWorkspaces"`) || !strings.Contains(out.String(), wt) || !strings.Contains(out.String(), "--prompt-interactive") || !strings.Contains(out.String(), "carry this task forward") || !strings.Contains(out.String(), "pwd="+wt) || !strings.Contains(out.String(), "dbus=unix:path=") {
 		t.Fatalf("agy launch output unexpected: %q", out.String())
 	}
 }
@@ -609,5 +609,27 @@ func TestForkLiveUnharnessedPaneAgent(t *testing.T) {
 	}
 	if same.agent != "grok" || !slices.Equal(same.args, []string{"--resume", id, "--fork-session"}) {
 		t.Fatalf("unexpected same-agent start: %+v", same)
+	}
+}
+
+func TestAgyTrustArgsMergesExistingAndRespectsExplicitSettings(t *testing.T) {
+	home := t.TempDir()
+	wt := filepath.Join(t.TempDir(), "wt")
+	if err := os.MkdirAll(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(agyStateDir(home), "settings.json"), `{"trustedWorkspaces":["/existing/ws"]}`)
+
+	got := agyTrustArgs(home, []string{wt, wt}, []string{"--prompt-interactive", "hi"})
+	if len(got) != 4 || got[0] != "--settings" || got[2] != "--prompt-interactive" || got[3] != "hi" {
+		t.Fatalf("agyTrustArgs = %q", got)
+	}
+	if !strings.Contains(got[1], `"/existing/ws"`) || !strings.Contains(got[1], wt) {
+		t.Fatalf("settings json missing workspaces: %s", got[1])
+	}
+
+	explicit := []string{"--settings", `{"model":"x"}`, "--prompt-interactive", "hi"}
+	if keep := agyTrustArgs(home, []string{wt}, explicit); !slices.Equal(keep, explicit) {
+		t.Fatalf("explicit --settings altered: %q", keep)
 	}
 }

@@ -2,8 +2,10 @@ package harness
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -92,5 +94,100 @@ func operatorCanWrite(t *testing.T, path string) {
 	f.Close()
 	if strings.Contains(readFile(t, "/proc/self/mountinfo"), path) {
 		t.Fatalf("a read-only mount of %s reached the operator", path)
+	}
+}
+
+func TestTrustClaudeFolderPreservesExistingAndRespectsConfigDir(t *testing.T) {
+	home := t.TempDir()
+	folder := filepath.Join(t.TempDir(), "wt")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cj := filepath.Join(home, ".claude.json")
+	writeFile(t, cj, `{"hasCompletedOnboarding":true,"projects":{"/keep":{"hasTrustDialogAccepted":true,"lastCost":1.5}}}`+"\n")
+	if err := trustClaudeFolder(home, "", folder); err != nil {
+		t.Fatal(err)
+	}
+	first := readFile(t, cj)
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(first), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["hasCompletedOnboarding"] != true {
+		t.Fatalf("top-level key lost: %s", first)
+	}
+	projects := doc["projects"].(map[string]any)
+	if projects[folder].(map[string]any)["hasTrustDialogAccepted"] != true {
+		t.Fatalf("folder not trusted: %s", first)
+	}
+	if projects["/keep"].(map[string]any)["lastCost"] != 1.5 {
+		t.Fatalf("existing project lost: %s", first)
+	}
+	if err := trustClaudeFolder(home, "", folder); err != nil {
+		t.Fatal(err)
+	}
+	if readFile(t, cj) != first {
+		t.Fatal("idempotent trustClaudeFolder rewrote file")
+	}
+
+	cfgDir := filepath.Join(t.TempDir(), "claude-acct")
+	if err := trustClaudeFolder(home, cfgDir, folder); err != nil {
+		t.Fatal(err)
+	}
+	acctBody := readFile(t, filepath.Join(cfgDir, ".claude.json"))
+	if !strings.Contains(acctBody, `"hasTrustDialogAccepted": true`) {
+		t.Fatalf("CLAUDE_CONFIG_DIR trust missing: %s", acctBody)
+	}
+}
+
+func TestCodexAndAgyAgentTrustArgs(t *testing.T) {
+	home := t.TempDir()
+	wt := filepath.Join(t.TempDir(), "wt")
+	if err := os.MkdirAll(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	codexProfile := Profile{Name: "codex", Binary: "/usr/local/bin/codex"}
+	got := agentTrustArgs(codexProfile, home, []string{wt}, []string{"fork", "x-1"})
+	if len(got) < 4 || got[0] != "-c" || !strings.Contains(got[1], `trust_level="trusted"`) || !strings.Contains(got[1], wt) || !slices.Equal(got[len(got)-2:], []string{"fork", "x-1"}) {
+		t.Fatalf("codex agentTrustArgs = %q", got)
+	}
+	shOverride := Profile{Name: "codex", Binary: "/bin/sh"}
+	if kept := agentTrustArgs(shOverride, home, []string{wt}, []string{"-c", "echo hi"}); !slices.Equal(kept, []string{"-c", "echo hi"}) {
+		t.Fatalf("non-codex binary override got trust flags: %q", kept)
+	}
+}
+
+func TestLaunchTrustsClaudeAndCodexWorktrees(t *testing.T) {
+	needLandlock(t)
+	w := newWorld(t)
+	claudeBin := filepath.Join(t.TempDir(), "claude")
+	writeFile(t, claudeBin, "#!/bin/sh\necho claude-ok\n")
+	if err := os.Chmod(claudeBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	w.broker.Config.Agents["claude"] = agentConfig{Binary: claudeBin}
+	var out, errb bytes.Buffer
+	l := Launcher{Broker: w.broker, Dir: w.repo, Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb}
+	if code := l.Launch("claude", nil); code != 0 {
+		t.Fatalf("claude launch %d: %s %s", code, out.String(), errb.String())
+	}
+	cj := readFile(t, filepath.Join(w.home, ".claude.json"))
+	if !strings.Contains(cj, `"hasTrustDialogAccepted": true`) || !strings.Contains(cj, "/worktree") {
+		t.Fatalf("claude worktree not trusted in .claude.json: %s", cj)
+	}
+
+	codexBin := filepath.Join(t.TempDir(), "codex")
+	writeFile(t, codexBin, "#!/bin/sh\necho \"args=$*\"\n")
+	if err := os.Chmod(codexBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	w.broker.Config.Agents["codex"] = agentConfig{Binary: codexBin}
+	out.Reset()
+	errb.Reset()
+	if code := l.Launch("codex", nil); code != 0 {
+		t.Fatalf("codex launch %d: %s %s", code, out.String(), errb.String())
+	}
+	if !strings.Contains(out.String(), `trust_level="trusted"`) || !strings.Contains(out.String(), "/worktree") {
+		t.Fatalf("codex launch missing trust override: %s", out.String())
 	}
 }

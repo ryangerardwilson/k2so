@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -105,4 +106,74 @@ func agyTranscriptPath(root, id string) string {
 		}
 	}
 	return ""
+}
+
+// agyTrustArgs prepends a session-scoped --settings override trusting dirs
+// (merged with any existing trustedWorkspaces from settings.json) so agy
+// opens a k2so worktree without prompting for workspace trust or mutating
+// the locked settings.json file.
+func agyTrustArgs(home string, dirs []string, args []string) []string {
+	if hasAgySettingsFlag(args) {
+		return args
+	}
+	trusted := readAgyTrustedWorkspaces(home)
+	for _, d := range dirs {
+		trusted = appendUniquePath(trusted, d)
+		if real, err := filepath.EvalSymlinks(d); err == nil {
+			trusted = appendUniquePath(trusted, real)
+		}
+	}
+	if len(trusted) == 0 {
+		return args
+	}
+	raw, err := json.Marshal(struct {
+		TrustedWorkspaces []string `json:"trustedWorkspaces"`
+	}{TrustedWorkspaces: trusted})
+	if err != nil {
+		return args
+	}
+	out := make([]string, 0, len(args)+2)
+	out = append(out, "--settings", string(raw))
+	return append(out, args...)
+}
+
+func hasAgySettingsFlag(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			return false
+		}
+		if a == "--settings" || strings.HasPrefix(a, "--settings=") {
+			return true
+		}
+	}
+	return false
+}
+
+func readAgyTrustedWorkspaces(home string) []string {
+	body, err := os.ReadFile(filepath.Join(agyStateDir(home), "settings.json"))
+	if err != nil {
+		return nil
+	}
+	var cfg struct {
+		TrustedWorkspaces []string `json:"trustedWorkspaces"`
+	}
+	if json.Unmarshal(body, &cfg) != nil {
+		return nil
+	}
+	var out []string
+	for _, p := range cfg.TrustedWorkspaces {
+		out = appendUniquePath(out, p)
+	}
+	return out
+}
+
+func appendUniquePath(list []string, p string) []string {
+	if p == "" {
+		return list
+	}
+	p = filepath.Clean(p)
+	if !filepath.IsAbs(p) || slices.Contains(list, p) {
+		return list
+	}
+	return append(list, p)
 }

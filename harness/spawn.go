@@ -86,14 +86,12 @@ func (b *Broker) spawn(parent *Session, req brokerwire.Request, stdout, stderr i
 		fmt.Fprintf(stderr, "c3po: spawn: %s\n", err)
 		return 1
 	}
-	if p.Name == "grok" {
-		if err := trustGrokFolder(b.Host.Home, child.Worktree); err != nil {
-			fmt.Fprintf(stderr, "c3po: folder trust: %s\n", err)
-			if _, cerr := b.close(child); cerr != nil {
-				fmt.Fprintf(stderr, "c3po: close %s: %s\n", child.ID, cerr)
-			}
-			return 1
+	if err := b.trustAgentFolders(p.Name, []string{child.Worktree}); err != nil {
+		fmt.Fprintf(stderr, "c3po: folder trust: %s\n", err)
+		if _, cerr := b.close(child); cerr != nil {
+			fmt.Fprintf(stderr, "c3po: close %s: %s\n", child.ID, cerr)
 		}
+		return 1
 	}
 	fmt.Fprintf(stderr, "c3po: child session %s in %s\n", child.ID, child.Worktree)
 	code := b.runAgent(child, child.Worktree, r.args, nil, stdout, stderr)
