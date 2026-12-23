@@ -21,7 +21,7 @@ import (
 // superPeerOps are the broker operations a super-session agent's broker
 // serves: who it is. Writes, git, gh, children, and requests it does
 // itself, without the broker.
-var superPeerOps = map[string]bool{"whoami": true}
+var superPeerOps = map[string]bool{"whoami": true, "gmail": true}
 
 // superSessionPrompt is what a super-session agent is told at start.
 const superSessionPrompt = "You are the operator's own agent in the super session: the operator started you in a super pane. " +

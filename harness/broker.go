@@ -155,6 +155,8 @@ func (b *Broker) handler(s *Session) brokerwire.Handler {
 			return b.passMap(s, req, stdout, stderr)
 		case "clippy":
 			return b.clippyOp(s, req, stdout, stderr)
+		case "gmail":
+			return b.gmailOp(s, req, stdout, stderr)
 		case "launcher":
 			return b.launcher(s, req, stdout, stderr)
 		case "whoami":

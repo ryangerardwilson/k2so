@@ -3,7 +3,7 @@ package version
 // Version is the k2so release. install.sh stamps the commit beside it, not
 // into it.
 var (
-	Version    = "2.4.1"
+	Version    = "2.5.0"
 	Commit     = ""
 	SourceHash = ""
 	BuildTime  = ""
