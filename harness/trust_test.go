@@ -191,3 +191,41 @@ func TestLaunchTrustsClaudeAndCodexWorktrees(t *testing.T) {
 		t.Fatalf("codex launch missing trust override: %s", out.String())
 	}
 }
+
+func TestTrustAgyFolderPreservesSettingsAndIsIdempotent(t *testing.T) {
+	home := t.TempDir()
+	folder := filepath.Join(t.TempDir(), "wt")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settingsPath := filepath.Join(agyStateDir(home), "settings.json")
+	writeFile(t, settingsPath, `{"altScreenMode":"always","trustedWorkspaces":["/keep"]}`+"\n")
+
+	if err := trustAgyFolder(home, folder); err != nil {
+		t.Fatal(err)
+	}
+	first := readFile(t, settingsPath)
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(first), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["altScreenMode"] != "always" {
+		t.Fatalf("existing key lost: %s", first)
+	}
+	rawList, _ := doc["trustedWorkspaces"].([]any)
+	var list []string
+	for _, item := range rawList {
+		if s, ok := item.(string); ok {
+			list = append(list, s)
+		}
+	}
+	if !slices.Equal(list, []string{"/keep", folder}) {
+		t.Fatalf("trustedWorkspaces = %q, want [/keep %s]", list, folder)
+	}
+	if err := trustAgyFolder(home, folder); err != nil {
+		t.Fatal(err)
+	}
+	if readFile(t, settingsPath) != first {
+		t.Fatal("idempotent trustAgyFolder rewrote settings.json")
+	}
+}

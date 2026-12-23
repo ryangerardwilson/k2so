@@ -90,10 +90,54 @@ func trustClaudeFolder(home, configDir, folder string) error {
 	return writeTrust(path, next)
 }
 
+// trustAgyFolder records folder in Antigravity CLI's trustedWorkspaces list
+// in ~/.gemini/antigravity-cli/settings.json, preserving all existing keys,
+// so agy opens or resumes the worktree without a workspace trust prompt even
+// when launched directly outside k2so.
+func trustAgyFolder(home, folder string) error {
+	if !filepath.IsAbs(folder) {
+		return fmt.Errorf("%s is not an absolute path", folder)
+	}
+	folder = filepath.Clean(folder)
+	path := filepath.Join(agyStateDir(home), "settings.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	root := map[string]any{}
+	body, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if len(strings.TrimSpace(string(body))) > 0 {
+		if err := json.Unmarshal(body, &root); err != nil {
+			return fmt.Errorf("parse %s: %w", path, err)
+		}
+	}
+	existing, _ := root["trustedWorkspaces"].([]any)
+	for _, item := range existing {
+		if s, ok := item.(string); ok && filepath.Clean(s) == folder {
+			return nil
+		}
+	}
+	root["trustedWorkspaces"] = append(existing, folder)
+	next, err := json.MarshalIndent(root, "", "  ")
+	if err != nil {
+		return err
+	}
+	next = append(next, '\n')
+	return writeTrust(path, next)
+}
+
+func agyInstalled(home string) bool {
+	info, err := os.Stat(agyStateDir(home))
+	return err == nil && info.IsDir()
+}
+
 // trustAgentFolders records dirs in the agent's host-side trust store before
-// launch for agents that read workspace trust from a writable state file
-// (grok and claude). codex and agy receive session-scoped CLI overrides via
-// agentTrustArgs so their locked config files stay untouched.
+// launch. It persists trust for grok, claude, and agy (including any harness
+// worktree when agy is installed on the host so switching to agy in that
+// worktree never prompts). codex and agy also receive session-scoped CLI
+// overrides via agentTrustArgs.
 func (b *Broker) trustAgentFolders(agent string, dirs []string) error {
 	paths := expandTrustPaths(dirs)
 	switch agent {
@@ -110,6 +154,13 @@ func (b *Broker) trustAgentFolders(agent string, dirs []string) error {
 		configDir := envValue(env, "CLAUDE_CONFIG_DIR")
 		for _, p := range paths {
 			if err := trustClaudeFolder(b.Host.Home, configDir, p); err != nil {
+				return err
+			}
+		}
+	}
+	if agent == "agy" || agyInstalled(b.Host.Home) {
+		for _, p := range paths {
+			if err := trustAgyFolder(b.Host.Home, p); err != nil {
 				return err
 			}
 		}
